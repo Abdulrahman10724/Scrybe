@@ -1,7 +1,7 @@
 import { Queue } from "bullmq";
 
 import { buildBullMQQueueOptions, registerBullMQQueue } from "../config/bullmq.config.js";
-import { buildClassificationJobId, classificationJobSchema } from "../jobs/classification.job.js";
+import { classificationJobSchema } from "../jobs/classification.job.js";
 
 const CLASSIFICATION_QUEUE_NAME = "ai-classification";
 
@@ -28,13 +28,20 @@ const getClassificationQueue = () => {
   return classificationQueue;
 };
 
+// Debounce per node: every text change re-enqueues with the same
+// deduplication id; while the job is still delayed its data is replaced by
+// the latest change and the delay restarts, so typing a note produces one
+// classification of the final text (after DEBOUNCE_MS of quiet).
+const DEBOUNCE_MS = 2000;
+
 const enqueueClassificationJob = async (jobData) => {
   const payload = classificationJobSchema.parse(jobData);
   return getClassificationQueue().add("classify-node", payload, {
-    jobId: buildClassificationJobId(payload),
+    delay: DEBOUNCE_MS,
+    deduplication: { id: `classify-${payload.nodeId}`, ttl: DEBOUNCE_MS, extend: true, replace: true },
   });
 };
 
-export { CLASSIFICATION_QUEUE_NAME, getClassificationQueue, enqueueClassificationJob };
+export { CLASSIFICATION_QUEUE_NAME, DEBOUNCE_MS, getClassificationQueue, enqueueClassificationJob };
 
 export default getClassificationQueue;

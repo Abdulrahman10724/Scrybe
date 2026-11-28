@@ -7,6 +7,7 @@ import connectDB, { closeDB } from "./src/config/db.config.js";
 import { createApp } from "./src/app.js";
 import { ensureAllIndexes } from "./src/models/indexes.js";
 import { closeSocket, initSocket } from "./src/socket/socket.service.js";
+import { closeAppRedis } from "./src/config/app-redis.js";
 import logger from "./src/utils/logger.util.js";
 import { enqueueInfrastructureCheckJob } from "./src/queues/infrastructure.queue.js";
 
@@ -102,6 +103,7 @@ const shutdown = async (signal) => {
   await Promise.allSettled([
     closeSocket(),
     closeBullMQInfrastructure(),
+    closeAppRedis(),
     closeDB(),
   ]);
 

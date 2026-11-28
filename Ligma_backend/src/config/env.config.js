@@ -57,6 +57,10 @@ const envSchema = z.object({
   // In production OPENROUTER_API_KEY must be provided. In development/test it's optional so server can start without a key.
   OPENROUTER_API_KEY: isProd ? z.string().min(1, "OPENROUTER_API_KEY is required") : z.string().optional().default("") ,
   OPENROUTER_MODEL: z.string().default("qwen/qwen3-next-80b-a3b-instruct:free"),
+  // Used when the primary model is rate limited (429) or failing.
+  OPENROUTER_FALLBACK_MODEL: z.string().optional().default(""),
+  // Concurrent classification jobs per worker process (I/O bound).
+  CLASSIFICATION_CONCURRENCY: z.string().optional().default("5").transform((v) => Math.min(Math.max(Number.parseInt(v, 10) || 5, 1), 20)),
   OPENROUTER_BASE_URL: z.string().url().default("https://openrouter.ai/api/v1"),
   OPENROUTER_CHAT_ENDPOINT: z.string().default("/chat/completions"),
   SOCKET_CORS_ORIGIN: z.string().default("http://localhost:5173"),

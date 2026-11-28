@@ -93,6 +93,8 @@ export const stopHarness = async () => {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   const { closeBullMQInfrastructure } = await import("../../src/config/bullmq.config.js");
   await closeBullMQInfrastructure();
+  const { closeAppRedis } = await import("../../src/config/app-redis.js");
+  await closeAppRedis();
   await modules?.db?.closeDB();
   await replSet?.stop();
 };

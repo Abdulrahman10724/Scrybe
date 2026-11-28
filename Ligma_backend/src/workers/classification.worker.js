@@ -128,9 +128,18 @@ const processClassificationJob = async (job) => {
     return { skipped: "already-processed" };
   }
 
-  const classificationResult = await classifyNodeContent(text, {
-    strict: true,
-  });
+  let classificationResult;
+  try {
+    classificationResult = await classifyNodeContent(text, { strict: true });
+  } catch (error) {
+    // Every model is rate limited: pause this queue for Retry-After and put
+    // the job back without spending one of its attempts.
+    if (error?.retryAfterMs && classificationWorker) {
+      await classificationWorker.rateLimit(error.retryAfterMs);
+      throw Worker.RateLimitError();
+    }
+    throw error;
+  }
   const classification =
     classificationResult.classification ||
     (classificationResult.references?.length ? "Reference" : null);
@@ -200,7 +209,8 @@ const createClassificationWorker = () => {
   new Worker(
     CLASSIFICATION_QUEUE_NAME,
     processClassificationJob,
-    buildBullMQWorkerOptions("classification"),
+    // I/O bound (waits on OpenRouter): several jobs at once.
+    buildBullMQWorkerOptions("classification", { concurrency: config.CLASSIFICATION_CONCURRENCY }),
   ),
 );
 

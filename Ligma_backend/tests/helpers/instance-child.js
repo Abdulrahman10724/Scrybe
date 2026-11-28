@@ -31,6 +31,8 @@ process.on("message", async (message) => {
     await socket.closeSocket();
     const { closeBullMQInfrastructure } = await import("../../src/config/bullmq.config.js");
     await closeBullMQInfrastructure();
+    const { closeAppRedis } = await import("../../src/config/app-redis.js");
+    await closeAppRedis();
     await db.closeDB().catch(() => {});
     process.exit(0);
   }
