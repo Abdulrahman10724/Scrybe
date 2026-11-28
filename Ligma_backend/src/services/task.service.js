@@ -1,5 +1,4 @@
 import {
-  ensureTaskIndexes,
   createTask,
   updateTask,
   deleteTask,
@@ -12,19 +11,14 @@ import { emitWorkspaceEvent } from "../socket/socket.service.js";
 import { appendEvent, EVENT_TYPES } from "./event-log.service.js";
 import logger from "../utils/logger.util.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess } from "./member.service.js";
-const ensureIndexes = async () => {
-  await ensureTaskIndexes();
-};
 
 const listTasks = async (workspaceId, userId) => {
-  await ensureIndexes();
   await assertWorkspaceAccess(workspaceId, userId);
   const tasks = await findTasksByWorkspace(workspaceId);
   return tasks.map(sanitizeTask);
 };
 
 const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId); 
   const existing = nodeId ? await findTaskByNodeId(workspaceId, nodeId) : null;
   if (existing) {
@@ -88,7 +82,6 @@ const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
 };
 
 const updateTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId); 
   const existing = await findTaskByNodeId(workspaceId, nodeId);
 
@@ -132,7 +125,6 @@ const updateTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
   return sanitized;
 };
 const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId);
   const existing = await findTaskByNodeId(workspaceId, nodeId);
   if (!existing) return;
@@ -186,7 +178,6 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
  * which would silently fail with removeTaskForNode.
  */
 const removeTaskById = async (workspaceId, taskId, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId); 
   const existing = await findTaskById(taskId);
   if (!existing) return;
@@ -240,7 +231,6 @@ const getTaskById = async (taskId) => {
 };
 
 const updateTaskById = async (workspaceId, taskId, data = {}, actorId = null) => {
-  await ensureIndexes();
   await assertWorkspaceEditAccess(workspaceId, actorId);
 
   const existing = await findTaskById(taskId);
@@ -283,6 +273,6 @@ const updateTaskById = async (workspaceId, taskId, data = {}, actorId = null) =>
   return sanitized;
 };
 
-export { ensureIndexes, listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };
+export { listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };
 
-export default { ensureIndexes, listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };
+export default { listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };

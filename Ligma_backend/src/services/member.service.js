@@ -4,7 +4,6 @@ import { getCollection } from "../config/db.config.js";
 import { findUserById } from "../models/user.model.js";
 import { findWorkspaceById, sanitizeWorkspace } from "../models/workspace.model.js";
 import {
-  ensureWorkspaceMemberIndexes,
   findMembersByWorkspace,
   findWorkspaceMember,
   removeMember,
@@ -211,7 +210,6 @@ const canMutateNode = (node, workspaceRole, userId) => {
 
 const canLockNode = (workspaceRole) => workspaceRole === "Lead";
 const listWorkspaceMembers = async (workspaceId, requesterId) => {
-  await ensureWorkspaceMemberIndexes();
   await assertWorkspaceAccess(workspaceId, requesterId);
 
   const members = await findMembersByWorkspace(workspaceId);
@@ -249,7 +247,6 @@ const listWorkspaceMembers = async (workspaceId, requesterId) => {
 };
 
 const changeMemberRole = async (workspaceId, targetUserId, newRole, requesterId) => {
-  await ensureWorkspaceMemberIndexes();
 
   if (!ALLOWED_ROLES.includes(newRole)) {
     const error = new Error(`Invalid role. Allowed roles: ${ALLOWED_ROLES.join(", ")}`);
@@ -278,7 +275,6 @@ const changeMemberRole = async (workspaceId, targetUserId, newRole, requesterId)
 };
 
 const removeWorkspaceMember = async (workspaceId, targetUserId, requesterId) => {
-  await ensureWorkspaceMemberIndexes();
   await assertWorkspaceLead(workspaceId, requesterId);
 
   const workspace = await findWorkspaceById(workspaceId);

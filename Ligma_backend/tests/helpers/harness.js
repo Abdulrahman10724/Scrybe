@@ -30,6 +30,8 @@ export const startHarness = async () => {
 
   const db = await import("../../src/config/db.config.js");
   await db.connectDB();
+  const { ensureAllIndexes } = await import("../../src/models/indexes.js");
+  await ensureAllIndexes();
   const { createApp } = await import("../../src/app.js");
   const socket = await import("../../src/socket/socket.service.js");
 

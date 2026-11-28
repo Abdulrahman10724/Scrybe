@@ -17,6 +17,8 @@ const ensureWorkspaceMemberIndexes = async () => {
   if (!workspaceMemberIndexesPromise) {
     workspaceMemberIndexesPromise = (async () => {
       await getWorkspaceMembersCollection().createIndex({ workspaceId: 1, userId: 1 }, { unique: true });
+      // "My workspaces": memberships by user.
+      await getWorkspaceMembersCollection().createIndex({ userId: 1 });
       workspaceMemberIndexesReady = true;
     })().finally(() => {
       workspaceMemberIndexesPromise = null;

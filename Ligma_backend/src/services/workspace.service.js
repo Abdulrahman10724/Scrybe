@@ -1,5 +1,4 @@
 import {
-  ensureWorkspaceIndexes,
   createWorkspace,
   findWorkspaceById,
   findWorkspacesByIds,
@@ -14,7 +13,6 @@ import logger from "../utils/logger.util.js";
 import { seedChannelsForWorkspace } from "./channel.service.js";
 
 const listUserWorkspaces = async (ownerId, { includeHidden = false } = {}) => {
-  await ensureWorkspaceIndexes();
 
   const [ownedWorkspaces, memberships] = await Promise.all([
     findWorkspacesByOwner(ownerId),
@@ -83,14 +81,12 @@ const getWorkspace = async (workspaceId, ownerId) => {
 };
 
 const createUserWorkspace = async ({ title, description }, ownerId) => {
-  await ensureWorkspaceIndexes();
   const workspace = await createWorkspace({ title, description, ownerId });
   await seedChannelsForWorkspace(workspace._id.toString(), ownerId); //  default channels
   return sanitizeWorkspace(workspace);
 };
 
 const updateUserWorkspace = async (workspaceId, ownerId, payload) => {
-  await ensureWorkspaceIndexes();
 
   const updateFields = {};
 

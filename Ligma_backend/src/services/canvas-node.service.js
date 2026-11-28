@@ -3,7 +3,6 @@ import {
   VALID_NODE_TYPES,
   createNode,
   deleteNode,
-  ensureCanvasNodeIndexes,
   findNodeById,
   findNodesByWorkspace,
   sanitizeCanvasNode,
@@ -86,7 +85,6 @@ const buildNodeUpdateEvent = (beforeNode, afterNode, payload) => {
 };
 
 const listCanvasNodes = async (workspaceId, userId) => {
-  await ensureCanvasNodeIndexes();
   await assertWorkspaceAccess(workspaceId, userId);
 
   const nodes = await findNodesByWorkspace(workspaceId);
@@ -113,7 +111,6 @@ const assertNodeAccess = async (workspaceId, userId, nodeId) => {
 };
 
 const createCanvasNode = async (workspaceId, userId, payload) => {
-  await ensureCanvasNodeIndexes();
   await assertWorkspaceEditAccess(workspaceId, userId);
 
   const { type, x, y, data, parentNodeId } = payload;

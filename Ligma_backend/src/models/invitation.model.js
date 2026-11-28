@@ -19,6 +19,10 @@ const ensureInvitationIndexes = async () => {
       await getInvitationsCollection().createIndex({ tokenHash: 1 }, { unique: true });
       await getInvitationsCollection().createIndex({ workspaceId: 1, email: 1, status: 1 });
       await getInvitationsCollection().createIndex({ workspaceId: 1, createdAt: -1 });
+      // Invitation inbox (pending invitations for my email).
+      await getInvitationsCollection().createIndex({ email: 1, status: 1, createdAt: -1 });
+      // expirePendingInvitations() sweep.
+      await getInvitationsCollection().createIndex({ status: 1, expiresAt: 1 });
       invitationIndexesReady = true;
     })().finally(() => {
       invitationIndexesPromise = null;

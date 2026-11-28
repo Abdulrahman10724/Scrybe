@@ -2,7 +2,7 @@ import { ObjectId } from "mongodb";
 import { z } from "zod";
 
 import { findNodeById } from "../models/canvas-node.model.js";
-import { ensureEventLogIndexes, insertEventLog, sanitizeEventLog, VALID_EVENT_TYPES } from "../models/event-log.model.js";
+import { insertEventLog, sanitizeEventLog, VALID_EVENT_TYPES } from "../models/event-log.model.js";
 import { findTaskById } from "../models/task.model.js";
 import { findUserById } from "../models/user.model.js";
 import { findWorkspaceById } from "../models/workspace.model.js";
@@ -55,7 +55,6 @@ const assertWorkspaceUserAndTargets = async ({ workspaceId, userId, nodeId, task
 };
 
 const appendEvent = async (input) => {
-  await ensureEventLogIndexes();
 
   const parsed = appendEventSchema.parse(input);
   await assertWorkspaceUserAndTargets(parsed);

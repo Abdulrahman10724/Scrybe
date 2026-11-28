@@ -5,6 +5,7 @@ import { closeBullMQInfrastructure, ensureBullMQConnection } from "./src/config/
 import config from "./src/config/env.config.js";
 import connectDB, { closeDB } from "./src/config/db.config.js";
 import { createApp } from "./src/app.js";
+import { ensureAllIndexes } from "./src/models/indexes.js";
 import { initSocket } from "./src/socket/socket.service.js";
 import logger from "./src/utils/logger.util.js";
 import { enqueueInfrastructureCheckJob } from "./src/queues/infrastructure.queue.js";
@@ -48,6 +49,8 @@ const startBackgroundJobs = async () => {
 const startServer = async () => {
   await connectDB();
   logger.info(`✅ Connected to MongoDB at ${config.MONGODB_URI.replace(/:[^:@]+@/, ":***@")} `);
+  // Once per process, before accepting requests (never in request paths).
+  await ensureAllIndexes();
 
   const started = await startBackgroundJobs();
 
