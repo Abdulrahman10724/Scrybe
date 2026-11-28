@@ -19,6 +19,11 @@ let backgroundJobsEnabled = false;
 
 const app = createApp({ isBackgroundJobsEnabled: () => backgroundJobsEnabled });
 const server = http.createServer(app);
+// Keep idle keep-alive connections open longer than the platform load
+// balancer's idle timeout (Render: ~60s). If Node closed first, the LB could
+// reuse a socket Node is closing and the client would get a 502.
+server.keepAliveTimeout = 70 * 1000;
+server.headersTimeout = 75 * 1000;
 let isShuttingDown = false;
 
 const startBackgroundJobs = async () => {

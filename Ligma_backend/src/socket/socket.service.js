@@ -210,6 +210,10 @@ const initSocket = (server) => {
       credentials: true,
     },
     pingTimeout: 60000,
+    // Compression stays off: realtime payloads are tiny (cursor/drag are
+    // ~100 bytes), so deflate saves little but costs CPU and a zlib context
+    // (~300KB) per connection, which would cap sockets per instance.
+    perMessageDeflate: false,
   });
   // Redis adapter: without this, presence/cursor/typing/zone events only
   // reach clients connected to the SAME backend instance. Required for any

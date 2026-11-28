@@ -71,6 +71,17 @@ AUTH_RATE_LIMIT_MAX: z.string().transform((v) => parseInt(v, 10)).default("20"),
   // Redis — BullMQ job queues and the Socket.IO Redis adapter.
   // Defaults to localhost; Docker Compose overrides it with the "redis"
   // service name.
+  // MongoDB client tuning (src/config/db.config.js).
+  MONGODB_MAX_POOL_SIZE: z.string().optional().default("50").transform((v) => Number.parseInt(v, 10) || 50),
+  MONGODB_MIN_POOL_SIZE: z.string().optional().default("2").transform((v) => Number.parseInt(v, 10) || 0),
+  MONGODB_SERVER_SELECTION_TIMEOUT_MS: z
+    .string()
+    .optional()
+    .default("10000")
+    .transform((v) => Number.parseInt(v, 10) || 10000),
+  // "auto" = zstd/snappy when their optional packages are installed,
+  // otherwise none. Or a comma list, e.g. "zstd,zlib"; "none" disables.
+  MONGODB_COMPRESSORS: z.string().optional().default("auto"),
   REDIS_URL: z.string().default("redis://localhost:6379"),
   // Set to "false" to run without Redis (tests / minimal local dev): BullMQ
   // queues reject immediately instead of buffering, and Socket.IO uses the

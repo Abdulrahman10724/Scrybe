@@ -3,6 +3,7 @@ import helmet from "helmet";
 import cors from "cors";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
+import compression from "compression";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 import config from "./config/env.config.js";
@@ -30,6 +31,9 @@ const createApp = ({ isBackgroundJobsEnabled = () => false } = {}) => {
 
   // Security & core middleware
   app.use(helmet());
+  // gzip for JSON responses over 1KB (canvas and task lists are hundreds of
+  // KB uncompressed). Socket.IO traffic does not go through Express.
+  app.use(compression({ threshold: 1024 }));
   app.use(
     cors({
       origin: config.CLIENT_URL,
