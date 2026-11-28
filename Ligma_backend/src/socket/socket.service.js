@@ -11,31 +11,26 @@ import { createSocketRateLimiter } from "./rate-limiter.js";
 import { nodeDataPatchSchemaFor, socketSchemas } from "../validation/node-data.schema.js";
 import { ObjectId } from "mongodb";
 import { getCollection } from "../config/db.config.js";
-import {
-  registerChatHandlers,
-  cleanupChatForSocket,
-  clearTypingForWorkspace,
-} from "./zonesChat.socket.js";
-import {
-  findZoneAtPoint,
-  updateUserZonePresence,
-  removeUserFromAllZones,
-  clearWorkspaceZoneState,
-  invalidateZoneCache,
-} from "../services/zone-presence.service.js";
+import { registerChatHandlers, clearTypingForUser } from "./zonesChat.socket.js";
+import { findZoneAtPoint, invalidateZoneCache } from "../services/zone-presence.service.js";
+import { createPresenceStore } from "./presence-store.js";
 
 let io;
 let adapterClients = [];
+let store;
+let heartbeatTimer;
 
+// Local to this instance: which workspaces each socket joined, its role per
+// workspace and its last known zone. Shared state (who is online, zone
+// presence, typing) lives in the presence store.
 const socketMetaById = new Map();
-const presenceByWorkspace = new Map(); // workspaceId -> Map<userId, userInfo>
 
 const workspaceRoom = (workspaceId) => `workspace:${workspaceId}`;
 
 // Relay guard. Room membership is the source of truth for "may broadcast
 // to this workspace": it is set only after an access check on join and is
 // revoked (on every instance) when the member is removed or the workspace
-// is deleted. Mutating events additionally re-check the role in the DB.
+// is deleted.
 const isInWorkspaceRoom = (socket, workspaceId) =>
   typeof workspaceId === "string" && socket.rooms.has(workspaceRoom(workspaceId));
 const userRoom = (userId) => `user:${userId}`;
@@ -48,6 +43,63 @@ const LOCAL_CLEANUP_EVENT = "scrybe:workspace-local-cleanup";
 const ACCESS_EVENT = "scrybe:access-change";
 // How long a REST mutation waits for the other instances to confirm.
 const CROSS_INSTANCE_ACK_MS = 3000;
+
+// ── Presence (shared store) ───────────────────────────────────────────────
+// Payload shapes are unchanged from the in-memory version:
+//   workspace:presence { workspaceId, users: [{ userId, name, email, avatarUrl, online, lastSeenAt }] }
+//   zone:presence      { workspaceId, presence: { [zoneId]: [{ userId, name, avatarUrl, lastSeenAt }] } }
+
+const lastPresenceSignature = new Map(); // workspaceId -> "id,id,..." last broadcast
+
+const emitWorkspacePresence = async (workspaceId) => {
+  if (!io) return;
+  const users = await store.list(workspaceId);
+  lastPresenceSignature.set(workspaceId, users.map((u) => u.userId).sort().join(","));
+  io.to(workspaceRoom(workspaceId)).emit("workspace:presence", { workspaceId, users });
+};
+
+const emitZonePresence = async (workspaceId) => {
+  if (!io) return;
+  const presence = await store.zoneSnapshot(workspaceId);
+  io.to(workspaceRoom(workspaceId)).emit("zone:presence", { workspaceId, presence });
+};
+
+// One socket leaves a workspace. Presence (and zone presence) only drop
+// the user when it was their last socket there, on any instance.
+const leaveWorkspaceForSocket = async (socket, workspaceId) => {
+  const lastSocket = await store.leave(workspaceId, socket.user.id, socket.id);
+  await emitWorkspacePresence(workspaceId);
+  if (lastSocket) await emitZonePresence(workspaceId);
+};
+
+// Heartbeat: refresh this instance's sockets in the store (a crashed
+// instance's sockets stop being refreshed and expire after
+// PRESENCE_TTL_MS), then re-broadcast presence where it changed, which is
+// how other users learn that a crashed instance's users left.
+const presenceHeartbeat = async () => {
+  try {
+    const entries = [];
+    const workspaces = new Set();
+    for (const [socketId, meta] of socketMetaById.entries()) {
+      for (const workspaceId of meta.joinedWorkspaces) {
+        entries.push({ workspaceId, userId: meta.user.id, socketId });
+        workspaces.add(workspaceId);
+      }
+    }
+    await store.heartbeat(entries);
+    for (const workspaceId of workspaces) {
+      const users = await store.list(workspaceId);
+      const signature = users.map((u) => u.userId).sort().join(",");
+      if (signature !== lastPresenceSignature.get(workspaceId)) {
+        lastPresenceSignature.set(workspaceId, signature);
+        io.to(workspaceRoom(workspaceId)).emit("workspace:presence", { workspaceId, users });
+        await emitZonePresence(workspaceId);
+      }
+    }
+  } catch (error) {
+    logger.warn("presence heartbeat failed", { message: error?.message });
+  }
+};
 
 // Sends an inter-node message and waits until every other instance has
 // applied it, so the REST response that triggered it is only sent once no
@@ -93,84 +145,9 @@ const syncAccessChange = async (change) => {
   await emitToOtherInstances(ACCESS_EVENT, change);
 };
 
-// Presence is per user, but a user can have several sockets (tabs/devices)
-// in the same workspace. Each entry tracks the user's socket ids and the
-// user only goes offline when the last one leaves.
-const emitWorkspacePresence = (workspaceId) => {
-  const workspacePresence = presenceByWorkspace.get(workspaceId) || new Map();
-  const users = Array.from(workspacePresence.values(), ({ socketIds, ...user }) => user);
-  io.to(workspaceRoom(workspaceId)).emit("workspace:presence", {
-    workspaceId,
-    users,
-  });
-};
-
-const joinWorkspacePresence = (workspaceId, user, socketId) => {
-  if (!presenceByWorkspace.has(workspaceId)) {
-    presenceByWorkspace.set(workspaceId, new Map());
-  }
-
-  const workspacePresence = presenceByWorkspace.get(workspaceId);
-  const socketIds = workspacePresence.get(user.id)?.socketIds || new Set();
-  socketIds.add(socketId);
-  workspacePresence.set(user.id, {
-    userId: user.id,
-    name: user.name,
-    email: user.email,
-    avatarUrl: user.avatarUrl || null,
-    online: true,
-    lastSeenAt: new Date().toISOString(),
-    socketIds,
-  });
-};
-
-// Returns true when the user has no socket left in the workspace (and was
-// removed). socketId = null removes the user outright (access revoked).
-const leaveWorkspacePresence = (workspaceId, userId, socketId = null) => {
-  const workspacePresence = presenceByWorkspace.get(workspaceId);
-  if (!workspacePresence) return true;
-
-  const entry = workspacePresence.get(userId);
-  if (entry && socketId) {
-    entry.socketIds.delete(socketId);
-    if (entry.socketIds.size > 0) return false;
-  }
-
-  workspacePresence.delete(userId);
-
-  if (workspacePresence.size === 0) {
-    presenceByWorkspace.delete(workspaceId);
-  }
-  return true;
-};
-
-// One socket leaves a workspace: zone presence is only cleared when it was
-// the user's last socket there.
-const leaveWorkspaceForSocket = (socket, workspaceId) => {
-  const lastSocket = leaveWorkspacePresence(workspaceId, socket.user.id, socket.id);
-  if (lastSocket) {
-    removeUserFromAllZones(io, workspaceId, socket.user.id);
-  }
-  emitWorkspacePresence(workspaceId);
-};
-
-const cleanupSocketRooms = (socket) => {
-  const meta = socketMetaById.get(socket.id);
-  if (!meta?.joinedWorkspaces?.size) {
-    socketMetaById.delete(socket.id);
-    return;
-  }
-
-  for (const workspaceId of meta.joinedWorkspaces) {
-    leaveWorkspaceForSocket(socket, workspaceId);
-    socket.leave(workspaceRoom(workspaceId));
-  }
-
-  socketMetaById.delete(socket.id);
-};
-
 // Makes this instance's sockets leave a workspace (and its channel rooms)
-// and forgets the related in-memory state. userId = null → everyone.
+// and forgets local state. Shared state is dropped once, by the instance
+// that initiated the change (dropShared).
 const cleanupLocalWorkspaceState = ({ workspaceId, userId = null }) => {
   if (!io || !workspaceId) return;
 
@@ -180,6 +157,7 @@ const cleanupLocalWorkspaceState = ({ workspaceId, userId = null }) => {
 
     meta.joinedWorkspaces.delete(workspaceId);
     meta.roles.delete(workspaceId);
+    meta.zones.delete(workspaceId);
     const socket = io.sockets.sockets.get(socketId);
     if (!socket) continue;
 
@@ -191,22 +169,26 @@ const cleanupLocalWorkspaceState = ({ workspaceId, userId = null }) => {
 
   // Removal pulls the user from nodes' allowedUserIds; deletion removes them.
   invalidateWorkspaceNodes(workspaceId);
-
-  if (userId) {
-    leaveWorkspacePresence(workspaceId, userId);
-    removeUserFromAllZones(io, workspaceId, userId);
-    clearTypingForWorkspace(workspaceId, userId);
-    emitWorkspacePresence(workspaceId);
-  } else {
-    presenceByWorkspace.delete(workspaceId);
-    clearWorkspaceZoneState(workspaceId);
-    clearTypingForWorkspace(workspaceId);
+  if (!userId) {
+    invalidateZoneCache(workspaceId);
+    lastPresenceSignature.delete(workspaceId);
   }
 };
 
 const broadcastWorkspaceCleanup = async (payload) => {
   cleanupLocalWorkspaceState(payload);
   await emitToOtherInstances(LOCAL_CLEANUP_EVENT, payload);
+
+  // Shared state, once (every instance's sockets have left by now).
+  const { workspaceId, userId } = payload;
+  if (userId) {
+    await store.removeUser(workspaceId, userId);
+    await clearTypingForUser(store, userId, workspaceId);
+    await emitWorkspacePresence(workspaceId);
+    await emitZonePresence(workspaceId);
+  } else {
+    await store.clearWorkspace(workspaceId);
+  }
 };
 
 // Called after a member is removed: their sockets leave the workspace room
@@ -271,6 +253,7 @@ const canEditWorkspace = (socket, workspaceId) => {
 };
 
 const initSocket = (server) => {
+  store = createPresenceStore();
   io = new Server(server, {
     cors: {
       origin: config.SOCKET_CORS_ORIGIN || config.CLIENT_URL,
@@ -312,6 +295,9 @@ const initSocket = (server) => {
 
   // Inter-node messages; the last argument is the ack callback when the
   // sender used serverSideEmitWithAck.
+  heartbeatTimer = setInterval(presenceHeartbeat, Math.max(1000, Math.floor(config.PRESENCE_TTL_MS / 3)));
+  heartbeatTimer.unref();
+
   io.on(LOCAL_CLEANUP_EVENT, (payload, ack) => {
     cleanupLocalWorkspaceState(payload || {});
     if (typeof ack === "function") ack(true);
@@ -328,6 +314,8 @@ const initSocket = (server) => {
       // workspaceId -> role, read once on join and kept current by
       // syncAccessChange; the relay hot path never queries MongoDB for it.
       roles: new Map(),
+      // workspaceId -> last zone this socket reported (skip unchanged).
+      zones: new Map(),
     });
 
     // Token-bucket limits for high-frequency events (drop excess silently,
@@ -359,8 +347,8 @@ const initSocket = (server) => {
         meta?.joinedWorkspaces.add(workspaceId);
         meta?.roles.set(workspaceId, role);
 
-        joinWorkspacePresence(workspaceId, socket.user, socket.id);
-        emitWorkspacePresence(workspaceId);
+        await store.join(workspaceId, socket.user, socket.id);
+        await emitWorkspacePresence(workspaceId);
 
         ack?.({ success: true });
       } catch (error) {
@@ -368,7 +356,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("workspace:leave", ({ workspaceId } = {}, ack) => {
+    socket.on("workspace:leave", async ({ workspaceId } = {}, ack) => {
       if (!workspaceId) {
         ack?.({ success: false, message: "Workspace ID is required" });
         return;
@@ -377,8 +365,9 @@ const initSocket = (server) => {
       const meta = socketMetaById.get(socket.id);
       meta?.joinedWorkspaces.delete(workspaceId);
       meta?.roles.delete(workspaceId);
+      meta?.zones.delete(workspaceId);
 
-      leaveWorkspaceForSocket(socket, workspaceId);
+      await leaveWorkspaceForSocket(socket, workspaceId);
 
       socket.leave(workspaceRoom(workspaceId));
       ack?.({ success: true });
@@ -404,12 +393,17 @@ const initSocket = (server) => {
         y,
       });
 
-      // Phase 14: figure out which zone the cursor is sitting INSIDE.
+      // Zone presence: only when this socket's zone actually changes.
       try {
         const zoneId = await findZoneAtPoint(workspaceId, { x, y });
-        updateUserZonePresence(io, { workspaceId, user: socket.user, zoneId });
+        const zones = socketMetaById.get(socket.id)?.zones;
+        if (!zones || zones.get(workspaceId) === zoneId) return;
+        zones.set(workspaceId, zoneId);
+        if (await store.setZone(workspaceId, socket.user, zoneId)) {
+          await emitZonePresence(workspaceId);
+        }
       } catch {
-        // best-effort — presence works even if zones are not yet loaded
+        // best-effort: presence works even if zones are not loaded yet
       }
     });
 
@@ -544,12 +538,23 @@ const initSocket = (server) => {
     });
 
     // Phase 14/15 — chat handlers (typing, channel room subscribe, message broadcasts)
-    registerChatHandlers(io, socket);
+    registerChatHandlers(io, socket, store);
 
-    socket.on("disconnect", (reason) => {
-      // Zone/workspace presence is released per socket (last tab wins).
-      cleanupChatForSocket(socket);
-      cleanupSocketRooms(socket);
+    socket.on("disconnect", async (reason) => {
+      // Presence is released per socket; the user stays online while any of
+      // their sockets (on any instance) is still in the workspace.
+      const meta = socketMetaById.get(socket.id);
+      socketMetaById.delete(socket.id);
+      try {
+        for (const workspaceId of meta?.joinedWorkspaces || []) {
+          await leaveWorkspaceForSocket(socket, workspaceId);
+        }
+        if (!socketsOfUser(socket.user.id).length) {
+          await clearTypingForUser(store, socket.user.id);
+        }
+      } catch (error) {
+        logger.warn("presence cleanup on disconnect failed", { message: error?.message });
+      }
       logger.debug(`🔌 Socket disconnected: ${socket.id} | Reason: ${reason}`);
     });
   });
@@ -560,12 +565,15 @@ const initSocket = (server) => {
 
 // Graceful shutdown: close Socket.IO and the adapter's Redis connections.
 const closeSocket = async () => {
+  clearInterval(heartbeatTimer);
   if (io) {
     await new Promise((resolve) => io.close(() => resolve()));
     io = undefined;
   }
   await Promise.allSettled(adapterClients.map((client) => client.quit()));
   adapterClients = [];
+  await store?.close();
+  store = undefined;
 };
 
 const getIO = () => {

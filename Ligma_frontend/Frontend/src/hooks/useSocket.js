@@ -41,6 +41,11 @@ const ensureSocket = () => {
 
   socketInstance = io(socketUrl, {
     auth: { token },
+    // WebSocket first (one long-lived connection, works across instances
+    // without sticky sessions); HTTP long-polling stays as the fallback.
+    // With polling and several backend instances, the load balancer needs
+    // sticky sessions (see README "Performance & scaling").
+    transports: ["websocket", "polling"],
     autoConnect: true,
     reconnection: true,
     reconnectionAttempts: Infinity,
