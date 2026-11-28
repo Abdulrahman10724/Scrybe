@@ -165,9 +165,15 @@ test("token bucket: bursts pass, excess is dropped, sustained floods disconnect"
   for (let i = 0; i < 200; i += 1) passed += fire("workspace:cursor") ? 1 : 0;
   assert.equal(passed, 120, "burst of 120 then dropped");
 
+  // Each event name has its own bucket: an exhausted cursor bucket does
+  // not starve drag (a dragging client sends both at ~30Hz).
+  passed = 0;
+  for (let i = 0; i < 200; i += 1) passed += fire("canvas:drag") ? 1 : 0;
+  assert.equal(passed, 120, "drag has its own burst");
+
   clock += 1000; // one second refills ~60
   passed = 0;
-  for (let i = 0; i < 100; i += 1) passed += fire("canvas:drag") ? 1 : 0;
+  for (let i = 0; i < 100; i += 1) passed += fire("workspace:cursor") ? 1 : 0;
   assert.equal(passed, 60);
 
   // Typing has its own, smaller bucket.

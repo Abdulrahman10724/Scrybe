@@ -3,9 +3,10 @@
 // is disconnected.
 
 const EVENT_CLASSES = {
-  // ~60/s with a short burst allowance: cursor + live canvas manipulation.
+  // ~60/s per event name, with a short burst allowance: cursor and each
+  // live canvas manipulation event.
   realtime: { ratePerSecond: 60, burst: 120 },
-  // ~10/s: typing indicators.
+  // ~10/s per event name: typing indicators.
   typing: { ratePerSecond: 10, burst: 20 },
 };
 
@@ -45,13 +46,16 @@ const createSocketRateLimiter = (socket, { now = () => Date.now(), onAbuse } = {
   let drops = [];
 
   return (packet, next) => {
-    const eventClass = EVENT_TO_CLASS[packet?.[0]];
+    const eventName = packet?.[0];
+    const eventClass = EVENT_TO_CLASS[eventName];
     if (!eventClass) return next();
 
+    // One bucket per event name: a client dragging at 30Hz also sends its
+    // cursor at 30Hz, and those must not starve each other.
     const time = now();
-    if (!buckets.has(eventClass)) buckets.set(eventClass, createBucket(EVENT_CLASSES[eventClass], time));
+    if (!buckets.has(eventName)) buckets.set(eventName, createBucket(EVENT_CLASSES[eventClass], time));
 
-    if (take(buckets.get(eventClass), time)) return next();
+    if (take(buckets.get(eventName), time)) return next();
 
     drops.push(time);
     drops = drops.filter((at) => time - at < ABUSE_WINDOW_MS);
