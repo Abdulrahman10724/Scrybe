@@ -69,7 +69,11 @@ export default function CanvasPage() {
     handleStageClick,
     gridLines,
     sortedNodes,
-    renderNode,
+    nodeHandlers,
+    draggingNodeId,
+    getNodeBounds,
+    dragLayerRef,
+    commitViewport,
     creationDraft,
     arrowDraft,
     arrowShapeRef,
@@ -202,7 +206,15 @@ export default function CanvasPage() {
         handleStageClick={handleStageClick}
         gridLines={gridLines}
         sortedNodes={sortedNodes}
-        renderNode={renderNode}
+        nodeHandlers={nodeHandlers}
+        selectedNodeIds={selectedNodeIds}
+        editingNodeId={editingNodeId}
+        draggingNodeId={draggingNodeId}
+        workspaceRole={workspaceRole}
+        currentUser={currentUser}
+        canEditCanvas={canEditCanvas}
+        getNodeBounds={getNodeBounds}
+        dragLayerRef={dragLayerRef}
         creationDraft={creationDraft}
         arrowDraft={arrowDraft}
         arrowShapeRef={arrowShapeRef}
@@ -212,7 +224,7 @@ export default function CanvasPage() {
         selectedNode={selectedNode}
         isShiftPressed={isShiftPressed}
         remoteCursors={remoteCursors}
-        setViewport={setViewport}
+        commitViewport={commitViewport}
         isEmulatedMouse={isEmulatedMouse}
         handleStagePointerDown={handleStagePointerDown}
         handleStagePointerMove={handleStagePointerMove}

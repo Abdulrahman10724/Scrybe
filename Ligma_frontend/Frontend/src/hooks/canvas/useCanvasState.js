@@ -140,6 +140,10 @@ export default function useCanvasState() {
   );
 
   const draggingNodeRef = useRef(false);
+  // Id of the node being dragged (kept mounted by viewport culling) and the
+  // Konva layer it is lifted onto during the drag.
+  const [draggingNodeId, setDraggingNodeId] = useState(null);
+  const dragLayerRef = useRef(null);
 
   const editingNodeIdRef = useRef(null);
 
@@ -286,6 +290,9 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     setInspectorMin,
     scheduleNodeUpdate,
     draggingNodeRef,
+    draggingNodeId,
+    setDraggingNodeId,
+    dragLayerRef,
     editingNodeIdRef,
     localCursorRafRef,
     draftRectRef,

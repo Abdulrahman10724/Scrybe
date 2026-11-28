@@ -80,6 +80,7 @@ function ShapeNode({
           strokeWidth={selectionWidth || data.strokeWidth || 1.5}
           cornerRadius={data.cornerRadius ?? 8}
           opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
+          perfectDrawEnabled={false}
         />
         {data.label && !isEditing && (
           <Text
@@ -91,6 +92,7 @@ function ShapeNode({
             fontFamily="Inter, system-ui, sans-serif"
             fill="#18181B"
             wrap="word"
+            listening={false}
           />
         )}
         {isLocked && (
@@ -142,6 +144,7 @@ function ShapeNode({
           stroke={selectionStroke || stroke}
           strokeWidth={selectionWidth || data.strokeWidth || 1.5}
           opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
+          perfectDrawEnabled={false}
         />
         {data.label &&
           !isEditing &&
@@ -159,6 +162,7 @@ function ShapeNode({
                 fill="#18181B"
                 align="center"
                 wrap="word"
+                listening={false}
               />
             );
           })()}
@@ -222,6 +226,7 @@ function ShapeNode({
           strokeWidth={selectionWidth || data.strokeWidth || 1.5}
           opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
           listening
+          perfectDrawEnabled={false}
         />
         {data.label && !isEditing && (
           <Text

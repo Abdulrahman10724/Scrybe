@@ -1,9 +1,19 @@
 import { useCallback, useEffect } from "react";
 import { computeNodePermissions } from "../useNodePermissions";
-import StickyNode from "../../components/canvas/nodes/StickyNode";
-import TextNode from "../../components/canvas/nodes/TextNode";
-import ShapeNode from "../../components/canvas/nodes/ShapeNode";
-import ArrowNode from "../../components/canvas/nodes/ArrowNode";
+import { useStableHandlers } from "../useStableHandlers";
+
+const NODE_HANDLER_NAMES = [
+  "onDragEnd",
+  "onDragMove",
+  "onClick",
+  "onDoubleClick",
+  "onTransform",
+  "onTransformEnd",
+  "onEndpointDragMove",
+  "onEndpointDragEnd",
+  "onNodeMouseEnter",
+  "onNodeMouseLeave",
+];
 
 export default function useNodeRendering(ctx) {
   const {
@@ -13,15 +23,12 @@ export default function useNodeRendering(ctx) {
     activeTool,
     workspaceRole,
     currentUser,
-    selectedNodeIds,
-    editingNodeId,
     handleNodeDragEnd,
     handleNodeClick,
     handleNodeDragMove,
     handleNodeTransform,
     handleNodeTransformEnd,
     handleNodeDoubleClick,
-    canEditCanvas,
     handleArrowEndpointDragMove,
     handleArrowEndpointDragEnd,
     localCursorRafRef,
@@ -81,91 +88,23 @@ export default function useNodeRendering(ctx) {
     [activeTool, draggingNodeRef, setHoveredNodeId, stageRef],
   );
 
-  const renderNode = (node) => {
-    const permissions = computeNodePermissions(
-      node,
-      workspaceRole,
-      currentUser?.id,
-    );
-    const commonProps = {
-      node,
-      isSelected: selectedNodeIds.includes(node.id),
-      permissions,
-      isEditing: node.id === editingNodeId,
+  // Stable identities for the memoised CanvasNode components; each call
+  // goes to the latest handler.
+  const nodeHandlers = useStableHandlers(
+    {
       onDragEnd: handleNodeDragEnd,
+      onDragMove: handleNodeDragMove,
       onClick: handleNodeClick,
-      onMouseEnter: () => handleNodeMouseEnter(node.id, permissions.canEdit),
-      onMouseLeave: () => handleNodeMouseLeave(node.id),
-    };
-    switch (node.type) {
-      case "sticky":
-        return (
-          <StickyNode
-            key={node.id}
-            {...commonProps}
-            onDragMove={handleNodeDragMove}
-            onTransform={handleNodeTransform}
-            onTransformEnd={handleNodeTransformEnd}
-            onDoubleClick={handleNodeDoubleClick}
-          />
-        );
-      case "text":
-        return (
-          <TextNode
-            key={node.id}
-            {...commonProps}
-            onDragMove={handleNodeDragMove}
-            onTransform={handleNodeTransform}
-            onTransformEnd={handleNodeTransformEnd}
-            onDoubleClick={handleNodeDoubleClick}
-          />
-        );
-      case "rectangle":
-      case "circle":
-      case "diamond":
-      case "triangle":
-        return (
-          <ShapeNode
-            key={node.id}
-            {...commonProps}
-            onDragMove={handleNodeDragMove}
-            onTransform={handleNodeTransform}
-            onTransformEnd={handleNodeTransformEnd}
-            onDoubleClick={handleNodeDoubleClick}
-          />
-        );
-      case "arrow":
-        return (
-          <ArrowNode
-            key={node.id}
-            {...commonProps}
-            onDragMove={handleNodeDragMove}
-            onTransform={handleNodeTransform}
-            onTransformEnd={handleNodeTransformEnd}
-            onDoubleClick={handleNodeDoubleClick}
-            canEdit={canEditCanvas}
-            onEndpointDragMove={handleArrowEndpointDragMove}
-            onEndpointDragEnd={handleArrowEndpointDragEnd}
-          />
-        );
-      case "line":
-        return (
-          <ArrowNode
-            key={node.id}
-            {...commonProps}
-            onDragMove={handleNodeDragMove}
-            onTransform={handleNodeTransform}
-            onTransformEnd={handleNodeTransformEnd}
-            onDoubleClick={handleNodeDoubleClick}
-            canEdit={canEditCanvas}
-            onEndpointDragMove={handleArrowEndpointDragMove}
-            onEndpointDragEnd={handleArrowEndpointDragEnd}
-          />
-        );
-      default:
-        return null;
-    }
-  };
+      onDoubleClick: handleNodeDoubleClick,
+      onTransform: handleNodeTransform,
+      onTransformEnd: handleNodeTransformEnd,
+      onEndpointDragMove: handleArrowEndpointDragMove,
+      onEndpointDragEnd: handleArrowEndpointDragEnd,
+      onNodeMouseEnter: handleNodeMouseEnter,
+      onNodeMouseLeave: handleNodeMouseLeave,
+    },
+    NODE_HANDLER_NAMES,
+  );
 
   useEffect(
     () => () => {
@@ -225,7 +164,7 @@ export default function useNodeRendering(ctx) {
       : null;
 
   return {
-    renderNode,
+    nodeHandlers,
     hoveredBounds,
     hoveredTooltip,
   };

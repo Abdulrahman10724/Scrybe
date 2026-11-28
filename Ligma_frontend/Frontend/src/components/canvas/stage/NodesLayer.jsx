@@ -1,13 +1,26 @@
+import { useMemo } from "react";
+import { Layer } from "react-konva";
+import CanvasNode from "./CanvasNode";
 import DraftShapes from "./DraftShapes";
 import SelectionLayer from "./SelectionLayer";
-import { Layer } from "react-konva";
+import { cullNodes, getVisibleRect } from "../../../lib/canvas/culling";
 
-// Canvas nodes, drawing previews and the selection transformer.
+// Canvas nodes, drawing previews and the selection transformer. Only nodes
+// near the viewport are mounted; selected, edited and dragged nodes always
+// are (the transformer, the text editor and Konva's drag need them).
 export default function NodesLayer({
   activeTool,
   viewport,
+  dimensions,
   sortedNodes,
-  renderNode,
+  nodeHandlers,
+  selectedNodeIds,
+  editingNodeId,
+  draggingNodeId,
+  workspaceRole,
+  currentUserId,
+  canEditCanvas,
+  getNodeBounds,
   creationDraft,
   arrowDraft,
   arrowShapeRef,
@@ -24,9 +37,32 @@ export default function NodesLayer({
   draftCircleRef,
   draftLineRef,
 }) {
+  const visibleNodes = useMemo(
+    () =>
+      cullNodes(
+        sortedNodes,
+        getVisibleRect(viewport, dimensions),
+        getNodeBounds,
+        [...selectedNodeIds, editingNodeId, draggingNodeId].filter(Boolean),
+      ),
+    [sortedNodes, viewport, dimensions, getNodeBounds, selectedNodeIds, editingNodeId, draggingNodeId],
+  );
+  const selected = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+
   return (
     <Layer>
-      {sortedNodes.map(renderNode)}
+      {visibleNodes.map((node) => (
+        <CanvasNode
+          key={node.id}
+          nodeId={node.id}
+          isSelected={selected.has(node.id)}
+          isEditing={node.id === editingNodeId}
+          workspaceRole={workspaceRole}
+          currentUserId={currentUserId}
+          canEditCanvas={canEditCanvas}
+          handlers={nodeHandlers}
+        />
+      ))}
 
       <DraftShapes
         activeTool={activeTool}

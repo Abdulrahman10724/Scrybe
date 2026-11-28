@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { buildGridLines, getCanvasGridColor } from "../../components/canvas/canvasConfig";
 
 export default function useCanvasViewport(ctx) {
@@ -14,6 +14,42 @@ export default function useCanvasViewport(ctx) {
     stageRef,
     setViewport,
   } = ctx;
+
+  // Wheel zoom and stage panning write the viewport to a ref and commit it to
+  // React state at most once per animation frame, instead of re-rendering
+  // the page on every wheel/mousemove event. Konva has already moved the
+  // stage by then, so the frame shown is never behind the pointer.
+  const viewportRef = useRef(viewport);
+  const viewportRafRef = useRef(null);
+  useLayoutEffect(() => {
+    // Other code (zoom buttons, focus on a node) sets the state directly.
+    if (!viewportRafRef.current) viewportRef.current = viewport;
+  }, [viewport]);
+
+  const commitViewport = useCallback(
+    (patch, { immediate = false } = {}) => {
+      viewportRef.current = { ...viewportRef.current, ...patch };
+      if (immediate) {
+        if (viewportRafRef.current) cancelAnimationFrame(viewportRafRef.current);
+        viewportRafRef.current = null;
+        setViewport(viewportRef.current);
+        return;
+      }
+      if (viewportRafRef.current) return;
+      viewportRafRef.current = requestAnimationFrame(() => {
+        viewportRafRef.current = null;
+        setViewport(viewportRef.current);
+      });
+    },
+    [setViewport],
+  );
+
+  useEffect(
+    () => () => {
+      if (viewportRafRef.current) cancelAnimationFrame(viewportRafRef.current);
+    },
+    [],
+  );
 
   const emitCursorPosition = useCallback(
     (point) => {
@@ -87,11 +123,12 @@ export default function useCanvasViewport(ctx) {
     const pointer = stage?.getPointerPosition();
     if (!stage || !pointer) return null;
 
+    const current = viewportRef.current;
     return {
-      x: (pointer.x - viewport.x) / viewport.scale,
-      y: (pointer.y - viewport.y) / viewport.scale,
+      x: (pointer.x - current.x) / current.scale,
+      y: (pointer.y - current.y) / current.scale,
     };
-  }, [viewport, stageRef]);
+  }, [stageRef]);
 
 
   // Wheel zoom
@@ -101,12 +138,13 @@ export default function useCanvasViewport(ctx) {
       const stage = stageRef.current;
       if (!stage) return;
 
-      const oldScale = viewport.scale;
+      const current = viewportRef.current;
+      const oldScale = current.scale;
       const pointer = stage.getPointerPosition();
 
       const mousePointTo = {
-        x: (pointer.x - viewport.x) / oldScale,
-        y: (pointer.y - viewport.y) / oldScale,
+        x: (pointer.x - current.x) / oldScale,
+        y: (pointer.y - current.y) / oldScale,
       };
 
       const direction = e.evt.deltaY > 0 ? -1 : 1;
@@ -116,17 +154,18 @@ export default function useCanvasViewport(ctx) {
         Math.min(5, direction > 0 ? oldScale * factor : oldScale / factor),
       );
 
-      setViewport({
+      commitViewport({
         scale: newScale,
         x: pointer.x - mousePointTo.x * newScale,
         y: pointer.y - mousePointTo.y * newScale,
       });
     },
-    [viewport, setViewport, stageRef],
+    [commitViewport, stageRef],
   );
 
   return {
     emitCursorPosition,
+    commitViewport,
     gridLines,
     gridColor,
     getCanvasPoint,

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { computeNodePermissions } from "../useNodePermissions";
 import { updateCanvasNode, updateNodePositionLocally } from "../../redux/canvasSlice";
 import { toast } from "sonner";
+import { dropFromDragLayer, liftToDragLayer } from "../../lib/canvas/drag-layer";
 
 export default function useNodeDrag(ctx) {
   const {
@@ -25,6 +26,8 @@ export default function useNodeDrag(ctx) {
     editingNodeId,
     setSelectedNodeIds,
     handleEditorSave,
+    setDraggingNodeId,
+    dragLayerRef,
   } = ctx;
 
   const sendDragUpdate = useCallback(
@@ -74,6 +77,10 @@ export default function useNodeDrag(ctx) {
 
   const handleNodeDragEnd = useCallback(
     (nodeId, x, y) => {
+      const stage = stageRef.current;
+      dropFromDragLayer(stage?.findOne(`#node-${nodeId}`));
+      setDraggingNodeId(null);
+
       const node = nodesMap[nodeId];
       if (
         !computeNodePermissions(node, workspaceRole, currentUser?.id).canMove
@@ -82,7 +89,6 @@ export default function useNodeDrag(ctx) {
       }
 
       draggingNodeRef.current = false;
-      const stage = stageRef.current;
       if (stage) {
         stage.container().style.cursor =
           activeTool === "select" ? "grab" : "crosshair";
@@ -147,7 +153,7 @@ export default function useNodeDrag(ctx) {
       sendDragUpdate,
       workspaceId,
       workspaceRole,
-      currentUser?.id, draggingNodeRef, pendingNodeUpdatesRef, stageRef],
+      currentUser?.id, draggingNodeRef, pendingNodeUpdatesRef, stageRef, setDraggingNodeId],
   );
 
   const handleNodeDragMove = useCallback(
@@ -162,8 +168,14 @@ export default function useNodeDrag(ctx) {
       // A node drag is in progress — force the "move" cursor and stop the
       // hover handlers of other nodes (e.g. drop-target sticky) from
       // overwriting it mid-drag.
-      draggingNodeRef.current = true;
       const stage = stageRef.current;
+      if (!draggingNodeRef.current) {
+        // First move of this drag: keep the node mounted and redraw it on
+        // its own layer until the drag ends.
+        setDraggingNodeId(nodeId);
+        liftToDragLayer(stage?.findOne(`#node-${nodeId}`), dragLayerRef.current);
+      }
+      draggingNodeRef.current = true;
       if (stage && stage.container().style.cursor !== "move") {
         stage.container().style.cursor = "move";
       }
@@ -195,13 +207,12 @@ export default function useNodeDrag(ctx) {
       }
     },
     [
-      dispatch,
       emit,
       nodes,
       nodesMap,
       workspaceId,
       workspaceRole,
-      currentUser?.id, dragEmitRef, draggingNodeRef, stageRef],
+      currentUser?.id, dragEmitRef, draggingNodeRef, stageRef, setDraggingNodeId, dragLayerRef, scheduleNodeUpdate],
   );
 
   const handleNodeClick = useCallback(

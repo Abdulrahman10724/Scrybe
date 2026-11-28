@@ -1,7 +1,7 @@
 import GridLayer from "./GridLayer";
 import NodesLayer from "./NodesLayer";
 import RemoteCursorsLayer from "./RemoteCursorsLayer";
-import { Stage } from "react-konva";
+import { Layer, Stage } from "react-konva";
 
 // The Konva stage: pan/zoom/pointer handlers and the canvas layers.
 export default function CanvasStage({
@@ -16,7 +16,15 @@ export default function CanvasStage({
   handleStageClick,
   gridLines,
   sortedNodes,
-  renderNode,
+  nodeHandlers,
+  selectedNodeIds,
+  editingNodeId,
+  draggingNodeId,
+  workspaceRole,
+  currentUser,
+  canEditCanvas,
+  getNodeBounds,
+  dragLayerRef,
   creationDraft,
   arrowDraft,
   arrowShapeRef,
@@ -26,7 +34,7 @@ export default function CanvasStage({
   selectedNode,
   isShiftPressed,
   remoteCursors,
-  setViewport,
+  commitViewport,
   isEmulatedMouse,
   handleStagePointerDown,
   handleStagePointerMove,
@@ -72,13 +80,14 @@ export default function CanvasStage({
         if (e.target !== e.target.getStage()) {
           return;
         }
-        setViewport((v) => ({ ...v, x: e.target.x(), y: e.target.y() }));
+        // Konva already moved the stage; React state follows once per frame.
+        commitViewport({ x: e.target.x(), y: e.target.y() });
       }}
       onDragEnd={(e) => {
         if (e.target !== e.target.getStage()) {
           return;
         }
-        setViewport((v) => ({ ...v, x: e.target.x(), y: e.target.y() }));
+        commitViewport({ x: e.target.x(), y: e.target.y() }, { immediate: true });
       }}
       style={{ cursor: activeTool === "select" ? "grab" : "crosshair", touchAction: "none" }}
     >
@@ -93,8 +102,16 @@ export default function CanvasStage({
       <NodesLayer
         activeTool={activeTool}
         viewport={viewport}
+        dimensions={dimensions}
         sortedNodes={sortedNodes}
-        renderNode={renderNode}
+        nodeHandlers={nodeHandlers}
+        selectedNodeIds={selectedNodeIds}
+        editingNodeId={editingNodeId}
+        draggingNodeId={draggingNodeId}
+        workspaceRole={workspaceRole}
+        currentUserId={currentUser?.id}
+        canEditCanvas={canEditCanvas}
+        getNodeBounds={getNodeBounds}
         creationDraft={creationDraft}
         arrowDraft={arrowDraft}
         arrowShapeRef={arrowShapeRef}
@@ -111,6 +128,9 @@ export default function CanvasStage({
         draftCircleRef={draftCircleRef}
         draftLineRef={draftLineRef}
       />
+
+      {/* The node being dragged is moved here for the duration of the drag. */}
+      <Layer ref={dragLayerRef} />
 
       {/* Remote cursors */}
       <RemoteCursorsLayer
