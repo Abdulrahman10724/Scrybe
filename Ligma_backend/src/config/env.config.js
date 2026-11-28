@@ -83,6 +83,8 @@ AUTH_RATE_LIMIT_MAX: z.string().transform((v) => parseInt(v, 10)).default("20"),
   // otherwise none. Or a comma list, e.g. "zstd,zlib"; "none" disables.
   MONGODB_COMPRESSORS: z.string().optional().default("auto"),
   REDIS_URL: z.string().default("redis://localhost:6379"),
+  // Replay snapshot every N events (src/services/replay-snapshot.service.js).
+  REPLAY_SNAPSHOT_EVERY: z.string().optional().default("200").transform((v) => Math.max(Number.parseInt(v, 10) || 200, 10)),
   // Prefix for the app's own Redis keys (presence, typing, edit locks, AI cache).
   REDIS_KEY_PREFIX: z.string().optional().default("scrybe:"),
   // A socket counts as present for this long after its last heartbeat

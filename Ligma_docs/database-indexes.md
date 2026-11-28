@@ -27,6 +27,7 @@ Verify with `node perf/explain-queries.mjs` (seeded database,
 | tasks | `{ workspaceId: 1, parentTaskId: 1 }` | subtask cascade delete |
 | tasks | `{ workspaceId: 1, assigneeId: 1 }` | unassign a removed member |
 | eventLogs | `{ workspaceId: 1, createdAt: -1 }` | event log by time |
+| eventLogs | `{ workspaceId: 1, createdAt: -1, _id: -1 }` | history and replay cursor pagination (both directions) |
 | eventLogs | `{ workspaceId: 1, eventType: 1, createdAt: -1 }` | events of one type |
 | eventLogs | `{ workspaceId: 1, nodeId: 1, createdAt: -1 }` | events of one node |
 | eventLogs | `{ workspaceId: 1, taskId: 1, createdAt: -1 }` | events of one task |
@@ -40,6 +41,7 @@ Verify with `node perf/explain-queries.mjs` (seeded database,
 | messages | `{ channelId: 1, createdAt: 1 }` | channel history |
 | messages | `{ workspaceId: 1, createdAt: -1 }` | workspace delete / recent messages |
 | messages | `{ channelId: 1, senderId: 1, createdAt: -1 }` | own messages in a channel |
+| eventSnapshots | `{ workspaceId: 1, eventCount: -1 }` unique | nearest replay snapshot at or before an event |
 | zones | `{ workspaceId: 1, createdAt: 1 }` | zone list |
 | zones | `{ workspaceId: 1, updatedAt: -1 }` | recently changed zones |
 

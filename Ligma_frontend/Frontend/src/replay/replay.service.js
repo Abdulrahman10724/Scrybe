@@ -7,28 +7,18 @@
 // event metadata for the info bar, and mapping event types to human labels.
 // -----------------------------------------------------------------------------
 
-import eventService from "../services/event.service";
+import apiClient from "../services/api.service";
 
 /**
- * Fetch the entire immutable event log for a workspace, sorted oldest-first,
- * by following the paginated events endpoint (500 per page).
+ * One replay window: GET /workspaces/:id/replay/window.
+ *   { at: N }                 nearest snapshot at/before N + the events after it
+ *   { after: cursor, from }   the events after a cursor (continue forward)
+ * Returns { total, startIndex, baseState, events, nextCursor }.
  */
-export const fetchReplayEvents = async (workspaceId) => {
-  const raw = [];
-  let cursor = null;
-  do {
-    const response = await eventService.getEvents(workspaceId, { limit: 500, cursor });
-    raw.push(...(response?.data?.events || []));
-    cursor = response?.data?.nextCursor || null;
-  } while (cursor);
-
-  // Pages arrive newest-first. Sort ascending on time, tie-break on id.
-  return raw.sort((a, b) => {
-    const ta = new Date(a.createdAt).getTime();
-    const tb = new Date(b.createdAt).getTime();
-    if (ta !== tb) return ta - tb;
-    return (a.id || "").localeCompare(b.id || "");
-  });
+export const fetchReplayWindow = async (workspaceId, { at, after, from, limit = 500 } = {}) => {
+  const params = after ? { after, from, limit } : { at: at ?? -1, limit };
+  const response = await apiClient.get(`/workspaces/${workspaceId}/replay/window`, { params });
+  return response?.data;
 };
 
 // Human labels for the info bar. Kept in sync with HistoryEventIcon groupings.
@@ -105,7 +95,7 @@ export const formatReplayTimestamp = (iso) => {
 };
 
 export default {
-  fetchReplayEvents,
+  fetchReplayWindow,
   getEventLabel,
   getEventAccent,
   percentToIndex,

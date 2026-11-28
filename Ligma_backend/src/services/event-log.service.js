@@ -8,6 +8,7 @@ import { findUserById } from "../models/user.model.js";
 import { findWorkspaceById } from "../models/workspace.model.js";
 import { EVENT_TYPES } from "../utils/event-types.util.js";
 import logger from "../utils/logger.util.js";
+import { enqueueReplaySnapshotJob } from "../queues/replay-snapshot.queue.js";
 
 const optionalId = z.string().regex(/^[a-f0-9]{24}$/i).nullable().optional();
 
@@ -71,7 +72,10 @@ const appendEvent = async (input) => {
 
   try {
     const event = await insertEventLog(eventDocument);
-    logger.info(`event-log.service: created ${parsed.eventType} workspace=${parsed.workspaceId}`);
+    logger.debug(`event-log.service: created ${parsed.eventType} workspace=${parsed.workspaceId}`);
+    enqueueReplaySnapshotJob(parsed.workspaceId).catch(() => {
+      // Redis unavailable: replay still works, seeking just replays more events.
+    });
     return sanitizeEventLog(event);
   } catch (error) {
     logger.error(`event-log.service: failed to create ${parsed.eventType}: ${error.message}`);

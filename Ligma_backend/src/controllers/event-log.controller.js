@@ -4,6 +4,7 @@ import { listEventPage, sanitizeEventLog } from "../models/event-log.model.js";
 import { getWorkspace } from "../services/workspace.service.js";
 import { getCollection } from "../config/db.config.js";
 import { sendSuccess } from "../utils/api-response.util.js";
+import { getReplayWindow } from "../services/replay-snapshot.service.js";
 
 // Adds { user: { name, email, avatarUrl } } to events with one $in query.
 const withUsers = async (events) => {
@@ -31,6 +32,24 @@ export const getWorkspaceEventsHandler = async (req, res, next) => {
     const page = await listEventPage(workspaceId, { limit, cursor: req.query.cursor, direction: "desc" });
     const events = await withUsers(page.events.map(sanitizeEventLog));
     return sendSuccess(res, 200, "Workspace events retrieved successfully", { events, nextCursor: page.nextCursor });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// GET /workspaces/:id/replay/window — see getReplayWindow().
+export const getReplayWindowHandler = async (req, res, next) => {
+  try {
+    const { workspaceId } = req.params;
+    await getWorkspace(workspaceId, req.user.id);
+    const window = await getReplayWindow(workspaceId, {
+      at: req.query.at !== undefined ? Number(req.query.at) : -1,
+      after: req.query.after || null,
+      from: req.query.from !== undefined ? Number(req.query.from) : 0,
+      limit: req.query.limit ? Number(req.query.limit) : 500,
+    });
+    window.events = await withUsers(window.events);
+    return sendSuccess(res, 200, "Replay window retrieved successfully", window);
   } catch (error) {
     return next(error);
   }

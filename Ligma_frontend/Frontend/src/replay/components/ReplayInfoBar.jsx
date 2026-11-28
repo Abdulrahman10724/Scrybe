@@ -42,9 +42,9 @@ const initialsFor = (name) => {
 };
 
 export default function ReplayInfoBar() {
-  const { events, index } = useSelector(selectReplay);
+  const { total, index } = useSelector(selectReplay);
   const currentEvent = useSelector(selectReplayCurrentEvent);
-  const total = events.length;
+
 
   const accent = getEventAccent(currentEvent?.eventType);
   const accentClass = ACCENT_CLASSES[accent] || ACCENT_CLASSES.zinc;

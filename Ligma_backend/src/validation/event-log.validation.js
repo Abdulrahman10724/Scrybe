@@ -39,6 +39,19 @@ const listEventLogsSchema = z.object({
     .optional(),
 });
 
-export { createEventLogSchema, listEventLogsSchema };
+// GET /workspaces/:id/replay/window?at=N  or  ?after=<cursor>&from=<index>
+const replayWindowSchema = z.object({
+  params: z.object({ workspaceId: workspaceIdParam }),
+  query: z
+    .object({
+      at: z.coerce.number().int().min(-1).optional(),
+      after: eventCursor.optional(),
+      from: z.coerce.number().int().min(0).optional(),
+      limit: z.coerce.number().int().min(1).max(500).optional(),
+    })
+    .optional(),
+});
+
+export { createEventLogSchema, listEventLogsSchema, replayWindowSchema };
 
 export default { createEventLogSchema, listEventLogsSchema };

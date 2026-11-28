@@ -37,8 +37,7 @@ const BASE_INTERVAL_MS = 700;
 
 export default function ReplayControls({ onExit }) {
   const dispatch = useDispatch();
-  const { events, index, isPlaying, speed, status } = useSelector(selectReplay);
-  const total = events.length;
+  const { total, index, isPlaying, speed, status } = useSelector(selectReplay);
   const atStart = index <= -1;
   const atEnd = total === 0 || index >= total - 1;
   const canControl = status === "ready" && total > 0;

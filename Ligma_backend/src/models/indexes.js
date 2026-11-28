@@ -11,6 +11,7 @@ import { ensureChannelIndexes } from "./channel.model.js";
 import { ensureMessageIndexes } from "./message.model.js";
 import { ensureZoneIndexes } from "./zone.model.js";
 import { ensureSessionIndexes } from "./session.model.js";
+import { ensureEventSnapshotIndexes } from "../services/replay-snapshot.service.js";
 
 // Indexes replaced by the compound indexes in task.model.js. They were
 // low-selectivity single-field indexes that every write had to maintain.
@@ -52,6 +53,7 @@ const ensureAllIndexes = async () => {
     ensureMessageIndexes(),
     ensureZoneIndexes(),
     ensureSessionIndexes(),
+    ensureEventSnapshotIndexes(),
   ]);
   logger.info(`indexes ready in ${Date.now() - started}ms`);
 };

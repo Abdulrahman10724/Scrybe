@@ -40,6 +40,7 @@ const startBackgroundJobs = async () => {
     await import("./src/workers/task.worker.js");
     await import("./src/workers/email.worker.js");
     await import("./src/workers/infrastructure.worker.js");
+    await import("./src/workers/replay-snapshot.worker.js");
 
     backgroundJobsEnabled = true;
     logger.info("✅ Background job workers started.");
