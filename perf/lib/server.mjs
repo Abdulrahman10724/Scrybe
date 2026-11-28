@@ -76,7 +76,10 @@ process.on("message", async (message) => {
     });
   } else if (message?.type === "stop") {
     counting = false;
-    try { socket.getIO().close(); } catch { /* ignore */ }
+    try {
+      if (socket.closeSocket) await socket.closeSocket();
+      else socket.getIO().close();
+    } catch { /* ignore */ }
     await db.closeDB().catch(() => {});
     await replSet.stop();
     process.exit(0);
