@@ -4,7 +4,11 @@ import { useWorkspaceRole } from "../useWorkspaceRole";
 import usePresenceZones from "../usePresenceZones";
 import useSocket from "../useSocket";
 import { useState, useRef, useCallback, useMemo } from "react";
-import { updateNodePositionLocally, updateNodeDataLocally } from "../../redux/canvasSlice";
+import {
+  selectCanvasNodeEntities,
+  updateNodePositionLocally,
+  updateNodeDataLocally,
+} from "../../redux/canvasSlice";
 
 export default function useCanvasState() {
   const { id: workspaceId } = useParams();
@@ -13,7 +17,7 @@ export default function useCanvasState() {
 
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const nodesMap = useSelector((state) => state.canvas.nodes);
+  const nodesMap = useSelector(selectCanvasNodeEntities);
 
   const loading = useSelector((state) => state.canvas.loading);
 

@@ -20,7 +20,7 @@ import useSocket from "@/hooks/useSocket";
 import useWorkspaceRole from "@/hooks/useWorkspaceRole";
 import useWorkspaceChat from "@/hooks/useWorkspaceChat";
 import { fetchWorkspaceMembers } from "@/redux/memberSlice";
-import { fetchCanvasNodes } from "@/redux/canvasSlice";
+import { fetchCanvasNodes, selectAllCanvasNodes } from "@/redux/canvasSlice";
 
 export default function ChatPage() {
   const { id: workspaceId } = useParams();
@@ -29,7 +29,7 @@ export default function ChatPage() {
   const { canEditWorkspace } = useWorkspaceRole();
   const { user: currentUser } = useSelector((state) => state.auth);
   const members = useSelector((state) => state.members.list);
-  const nodes = useSelector((state) => Object.values(state.canvas.nodes));
+  const nodes = useSelector(selectAllCanvasNodes);
   const [presenceUsers, setPresenceUsers] = useState([]);
   const [channelQuery, setChannelQuery] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);

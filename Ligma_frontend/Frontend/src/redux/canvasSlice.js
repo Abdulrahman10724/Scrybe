@@ -1,14 +1,17 @@
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { createAsyncThunk, createEntityAdapter, createSlice } from "@reduxjs/toolkit";
 
 import canvasNodeService from "../services/canvas-node.service";
 
-const initialState = {
-  // nodes stored as { [nodeId]: nodeObject } for O(1) lookup
-  nodes: {},
+// Nodes are normalised: { ids: [...], entities: { [nodeId]: node } }.
+// Per-node selectors (selectCanvasNodeById) let each canvas node re-render
+// only when its own entity changes.
+const nodesAdapter = createEntityAdapter();
+
+const initialState = nodesAdapter.getInitialState({
   loading: false,
   saving: false,
   error: null,
-};
+});
 
 export const fetchCanvasNodes = createAsyncThunk(
   "canvas/fetchNodes",
@@ -100,40 +103,34 @@ const canvasSlice = createSlice({
     // Optimistic local-only position update while dragging (no API call)
     updateNodePositionLocally(state, action) {
       const { nodeId, x, y } = action.payload;
-      if (state.nodes[nodeId]) {
-        state.nodes[nodeId] = { ...state.nodes[nodeId], x, y };
+      const node = state.entities[nodeId];
+      if (node) {
+        node.x = x;
+        node.y = y;
       }
     },
     updateNodeDataLocally(state, action) {
       const { nodeId, patch } = action.payload;
-      if (state.nodes[nodeId]) {
-        state.nodes[nodeId] = {
-          ...state.nodes[nodeId],
-          data: {
-            ...(state.nodes[nodeId].data || {}),
-            ...patch,
-          },
-        };
+      const node = state.entities[nodeId];
+      if (node) {
+        node.data = { ...(node.data || {}), ...patch };
       }
     },
     upsertNodeLocally(state, action) {
       const node = action.payload;
       if (!node?.id) return;
-      state.nodes[node.id] = {
-        ...(state.nodes[node.id] || {}),
-        ...node,
-      };
+      nodesAdapter.upsertOne(state, node);
     },
     removeNodeLocally(state, action) {
       const nodeId = action.payload;
       if (!nodeId) return;
-      delete state.nodes[nodeId];
+      nodesAdapter.removeOne(state, nodeId);
     },
     setCanvasConnectionError(state, action) {
       state.error = action.payload || null;
     },
     clearCanvas(state) {
-      state.nodes = {};
+      nodesAdapter.removeAll(state);
       state.error = null;
     },
   },
@@ -146,10 +143,7 @@ const canvasSlice = createSlice({
       .addCase(fetchCanvasNodes.fulfilled, (state, action) => {
         state.loading = false;
         const nodes = action.payload?.data?.nodes || [];
-        state.nodes = nodes.reduce((acc, node) => {
-          acc[node.id] = node;
-          return acc;
-        }, {});
+        nodesAdapter.setAll(state, nodes);
       })
       .addCase(fetchCanvasNodes.rejected, (state, action) => {
         state.loading = false;
@@ -162,7 +156,7 @@ const canvasSlice = createSlice({
         state.saving = false;
         const node = action.payload?.data?.node;
         if (node) {
-          state.nodes[node.id] = node;
+          nodesAdapter.setOne(state, node);
         }
       })
       .addCase(createCanvasNode.rejected, (state, action) => {
@@ -172,31 +166,31 @@ const canvasSlice = createSlice({
       .addCase(updateCanvasNode.fulfilled, (state, action) => {
         const node = action.payload?.data?.node;
         if (node) {
-          state.nodes[node.id] = node;
+          nodesAdapter.setOne(state, node);
         }
       })
       .addCase(lockCanvasNode.fulfilled, (state, action) => {
         const node = action.payload?.data?.node;
         if (node) {
-          state.nodes[node.id] = node;
+          nodesAdapter.setOne(state, node);
         }
       })
       .addCase(unlockCanvasNode.fulfilled, (state, action) => {
         const node = action.payload?.data?.node;
         if (node) {
-          state.nodes[node.id] = node;
+          nodesAdapter.setOne(state, node);
         }
       })
       .addCase(updateCanvasNodePermissions.fulfilled, (state, action) => {
         const node = action.payload?.data?.node;
         if (node) {
-          state.nodes[node.id] = node;
+          nodesAdapter.setOne(state, node);
         }
       })
       .addCase(deleteCanvasNode.fulfilled, (state, action) => {
         const nodeId = action.payload;
         if (nodeId) {
-          delete state.nodes[nodeId];
+          nodesAdapter.removeOne(state, nodeId);
         }
       });
   },
@@ -210,5 +204,10 @@ export const {
   setCanvasConnectionError,
   clearCanvas,
 } = canvasSlice.actions;
+
+const nodeSelectors = nodesAdapter.getSelectors((state) => state.canvas);
+export const selectCanvasNodeEntities = nodeSelectors.selectEntities;
+export const selectAllCanvasNodes = nodeSelectors.selectAll; // memoised
+export const selectCanvasNodeById = nodeSelectors.selectById;
 
 export default canvasSlice.reducer;
