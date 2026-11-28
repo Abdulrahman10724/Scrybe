@@ -1,0 +1,36 @@
+{
+  "seconds": 4,
+  "headed": false,
+  "results": {
+    "zoom (wheel)": {
+      "fps": 41.5,
+      "p95FrameMs": 49.8,
+      "longFrames": 1,
+      "frames": 170,
+      "inputSteps": 70
+    },
+    "pan (drag empty canvas)": {
+      "fps": 28.6,
+      "p95FrameMs": 50,
+      "longFrames": 5,
+      "frames": 114,
+      "inputSteps": 115
+    },
+    "drag one node": {
+      "fps": 24.8,
+      "p95FrameMs": 50.1,
+      "longFrames": 5,
+      "frames": 100,
+      "inputSteps": 100,
+      "moved": {
+        "x": 480,
+        "y": 400,
+        "name": "Group",
+        "id": "node-6b0a8df482db34933f902d90",
+        "endX": 425.5453413552377,
+        "endY": 347.32103674582777
+      }
+    },
+    "nodesRendered": 501
+  }
+}
