@@ -9,21 +9,21 @@
 
 import eventService from "../services/event.service";
 
-// Backend returns events newest-first with a hard cap of 5000 (see Phase 13
-// validation bump). 5000 comfortably covers any real workspace history while
-// staying protective on payload size.
-export const REPLAY_FETCH_LIMIT = 5000;
-
 /**
- * Fetch the entire immutable event log for a workspace, sorted oldest-first.
- * The replay engine assumes chronological order.
+ * Fetch the entire immutable event log for a workspace, sorted oldest-first,
+ * by following the paginated events endpoint (500 per page).
  */
 export const fetchReplayEvents = async (workspaceId) => {
-  const response = await eventService.getEvents(workspaceId, REPLAY_FETCH_LIMIT);
-  const raw = response?.data?.events || [];
+  const raw = [];
+  let cursor = null;
+  do {
+    const response = await eventService.getEvents(workspaceId, { limit: 500, cursor });
+    raw.push(...(response?.data?.events || []));
+    cursor = response?.data?.nextCursor || null;
+  } while (cursor);
 
-  // Backend sends `createdAt: -1`. Sort ascending on ISO/Date, tie-break on id.
-  return [...raw].sort((a, b) => {
+  // Pages arrive newest-first. Sort ascending on time, tie-break on id.
+  return raw.sort((a, b) => {
     const ta = new Date(a.createdAt).getTime();
     const tb = new Date(b.createdAt).getTime();
     if (ta !== tb) return ta - tb;
@@ -105,7 +105,6 @@ export const formatReplayTimestamp = (iso) => {
 };
 
 export default {
-  REPLAY_FETCH_LIMIT,
   fetchReplayEvents,
   getEventLabel,
   getEventAccent,

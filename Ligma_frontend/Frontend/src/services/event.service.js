@@ -1,8 +1,12 @@
 import apiClient from "./api.service";
 
 export const eventService = {
-  getEvents: (workspaceId, limit = 100) =>
-    apiClient.get(`/workspaces/${workspaceId}/events?limit=${limit}`),
+  // Newest first. Pass the previous page's nextCursor to continue.
+  getEvents: (workspaceId, { limit = 50, cursor = null, signal } = {}) =>
+    apiClient.get(`/workspaces/${workspaceId}/events`, {
+      params: { limit, ...(cursor ? { cursor } : {}) },
+      signal,
+    }),
 };
 
 export default eventService;

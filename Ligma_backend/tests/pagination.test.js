@@ -132,3 +132,43 @@ test("canvas nodes: projection without AI bookkeeping and a hard cap of 5,000", 
   assert.equal("aiClassificationDescription" in node, false);
   assert.deepEqual(node.data, { text: "n" });
 });
+
+test("events: cursor pages are complete and ordered, even with equal timestamps", async () => {
+  const owner = await registerUser(ctx.app, ctx.db);
+  const workspace = await createWorkspace(ctx.app, owner.token);
+  const base = Date.now();
+  // 1,203 events; groups of three share a timestamp.
+  await ctx.db.collection("eventLogs").insertMany(
+    Array.from({ length: 1203 }, (_, i) => ({
+      workspaceId: new ObjectId(workspace.id),
+      userId: new ObjectId(owner.user.id),
+      eventType: "NODE_MOVED",
+      nodeId: null,
+      taskId: null,
+      payload: { i },
+      createdAt: new Date(base - Math.floor(i / 3) * 1000),
+    })),
+  );
+
+  const path = `/api/v1/workspaces/${workspace.id}/events`;
+  const seen = [];
+  let cursor;
+  for (let page = 0; page < 10; page += 1) {
+    const res = await request(ctx.app).get(path).query({ limit: 500, ...(cursor ? { cursor } : {}) }).set(bearer(owner.token));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    seen.push(...res.body.data.events);
+    cursor = res.body.data.nextCursor;
+    if (!cursor) break;
+  }
+  assert.equal(seen.length, 1203);
+  assert.equal(new Set(seen.map((e) => e.id)).size, 1203, "no duplicates across pages");
+  for (let i = 1; i < seen.length; i += 1) {
+    const [a, b] = [seen[i - 1], seen[i]];
+    const ordered = new Date(a.createdAt) > new Date(b.createdAt) || (a.createdAt === b.createdAt && a.id > b.id);
+    assert.ok(ordered, `newest first at ${i}`);
+  }
+  assert.equal(seen[0].user.email, owner.email, "user populated");
+
+  assert.equal((await request(ctx.app).get(path).query({ limit: 501 }).set(bearer(owner.token))).status, 400);
+  assert.equal((await request(ctx.app).get(path).query({ cursor: "nope" }).set(bearer(owner.token))).status, 400);
+});

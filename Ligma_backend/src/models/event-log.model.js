@@ -34,6 +34,8 @@ const ensureEventLogIndexes = async () => {
     eventLogIndexesPromise = (async () => {
       const collection = getEventLogsCollection();
       await collection.createIndex({ workspaceId: 1, createdAt: -1 });
+      // Cursor pagination (history, replay): total order on (createdAt, _id).
+      await collection.createIndex({ workspaceId: 1, createdAt: -1, _id: -1 });
       await collection.createIndex({ workspaceId: 1, eventType: 1, createdAt: -1 });
       await collection.createIndex({ workspaceId: 1, nodeId: 1, createdAt: -1 });
       await collection.createIndex({ workspaceId: 1, taskId: 1, createdAt: -1 });
@@ -64,6 +66,39 @@ const insertEventLog = async (eventDocument) => {
   return { ...eventDocument, _id: result.insertedId };
 };
 
+// Only what the history feed and the replay engine read.
+const EVENT_PROJECTION = { workspaceId: 1, userId: 1, eventType: 1, nodeId: 1, taskId: 1, payload: 1, createdAt: 1 };
+
+// Cursor = "<createdAt ms>_<_id hex>" of the last event of the previous page.
+const encodeEventCursor = (event) => `${new Date(event.createdAt).getTime()}_${event._id.toString()}`;
+const decodeEventCursor = (cursor) => {
+  const match = /^(\d{1,15})_([a-f0-9]{24})$/i.exec(String(cursor || ""));
+  return match ? { createdAt: new Date(Number(match[1])), id: new ObjectId(match[2]) } : null;
+};
+
+// One page of a workspace's events in a total order (createdAt, _id):
+// direction "desc" = newest first (history), "asc" = oldest first (replay).
+const listEventPage = async (workspaceId, { limit, cursor = null, direction = "desc" }) => {
+  const filter = { workspaceId: new ObjectId(workspaceId) };
+  const after = decodeEventCursor(cursor);
+  if (after) {
+    const op = direction === "desc" ? "$lt" : "$gt";
+    filter.$or = [{ createdAt: { [op]: after.createdAt } }, { createdAt: after.createdAt, _id: { [op]: after.id } }];
+  }
+  const order = direction === "desc" ? -1 : 1;
+  const rows = await getEventLogsCollection()
+    .find(filter, { projection: EVENT_PROJECTION })
+    .sort({ createdAt: order, _id: order })
+    .limit(limit + 1)
+    .toArray();
+  const hasMore = rows.length > limit;
+  const events = hasMore ? rows.slice(0, limit) : rows;
+  return { events, nextCursor: hasMore ? encodeEventCursor(events[events.length - 1]) : null };
+};
+
+const countEventLogs = async (workspaceId) =>
+  getEventLogsCollection().countDocuments({ workspaceId: new ObjectId(workspaceId) });
+
 const listEventLogsByWorkspace = async (workspaceId, limit = 100) =>
   getEventLogsCollection()
     .find({ workspaceId: new ObjectId(workspaceId) })
@@ -79,6 +114,10 @@ export {
   sanitizeEventLog,
   insertEventLog,
   listEventLogsByWorkspace,
+  listEventPage,
+  countEventLogs,
+  encodeEventCursor,
+  decodeEventCursor,
 };
 
 export default {

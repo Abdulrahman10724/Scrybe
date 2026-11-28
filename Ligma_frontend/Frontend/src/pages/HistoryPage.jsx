@@ -1,13 +1,11 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Play, RotateCcw, Sparkles, Clock, Rewind, Activity } from "lucide-react";
 
 import {
   fetchWorkspaceEvents,
-  incrementLimit,
-  resetLimit,
-  clearEvents,
+  fetchMoreEvents,
 } from "../redux/eventSlice";
 import HistoryToolbar from "../components/history/HistoryToolbar";
 import HistoryTimeline from "../components/history/HistoryTimeline";
@@ -26,7 +24,7 @@ export default function HistoryPage() {
   const dispatch = useDispatch();
 
   // Redux Selectors
-  const { events, loading, error, limit } = useSelector((state) => state.events);
+  const { events, loading, loadingMore, error, nextCursor } = useSelector((state) => state.events);
   const { activeWorkspace } = useSelector((state) => state.workspace);
   const isReplayActive = useSelector(selectReplayIsActive);
 
@@ -34,20 +32,28 @@ export default function HistoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
 
-  // Reset page limit when changing workspaces
+  // First page when the workspace changes; aborted if we navigate away.
   useEffect(() => {
-    if (workspaceId) {
-      dispatch(resetLimit());
-      dispatch(clearEvents());
-    }
+    if (!workspaceId) return undefined;
+    const request = dispatch(fetchWorkspaceEvents({ workspaceId }));
+    return () => request.abort();
   }, [dispatch, workspaceId]);
 
-  // Load events
+  // Infinite scroll: load the next page when the sentinel below the feed
+  // scrolls into view.
+  const loadMoreRef = useRef(null);
   useEffect(() => {
-    if (workspaceId) {
-      dispatch(fetchWorkspaceEvents({ workspaceId, limit }));
-    }
-  }, [dispatch, workspaceId, limit]);
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !workspaceId) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) dispatch(fetchMoreEvents({ workspaceId }));
+      },
+      { rootMargin: "400px 0px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [dispatch, workspaceId, nextCursor]);
 
   // Phase 13 — clean up any lingering replay state when leaving the page or
   // switching workspaces. Guarantees the live canvas is never affected.
@@ -58,13 +64,13 @@ export default function HistoryPage() {
   // Manual refresh handler
   const handleRefresh = () => {
     if (workspaceId) {
-      dispatch(fetchWorkspaceEvents({ workspaceId, limit }));
+      dispatch(fetchWorkspaceEvents({ workspaceId }));
     }
   };
 
-  // Pagination handler
+  // Fallback for the sentinel (keyboard users, very tall screens).
   const handleLoadMore = () => {
-    dispatch(incrementLimit(20));
+    dispatch(fetchMoreEvents({ workspaceId }));
   };
 
   // Phase 13 — enter replay
@@ -109,7 +115,7 @@ export default function HistoryPage() {
   }, [events, selectedCategory, searchQuery]);
 
   // Determine if there are more items to paginate
-  const hasMore = events.length >= limit;
+  const hasMore = Boolean(nextCursor);
 
   // Quick stats for the replay hero card
   const stats = useMemo(() => {
@@ -172,17 +178,18 @@ export default function HistoryPage() {
               <div className="space-y-6">
                 <HistoryTimeline events={filteredEvents} />
 
-                {/* Pagination control */}
+                {/* Infinite scroll sentinel + fallback button */}
+                <div ref={loadMoreRef} aria-hidden="true" />
                 {hasMore && (
                   <div className="flex justify-center pt-4 pl-6">
                     <Button
                       onClick={handleLoadMore}
-                      disabled={loading}
+                      disabled={loading || loadingMore}
                       variant="outline"
                       size="sm"
                       className="cursor-pointer border-[color:var(--border)] text-xs h-8 px-6 hover:bg-[color:var(--bg-surface)] text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] transition-all font-medium rounded-lg"
                     >
-                      {loading ? "Loading more..." : "Load More Activities"}
+                      {loadingMore ? "Loading more..." : "Load More Activities"}
                     </Button>
                   </div>
                 )}

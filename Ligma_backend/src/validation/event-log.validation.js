@@ -23,15 +23,20 @@ const createEventLogSchema = z.object({
   }),
 });
 
-// Phase 13 – Time Travel Replay needs the full history in one shot; cap raised from
-// 500 -> 5000 so the replay engine can hydrate the entire event log without paginating.
+const eventCursor = z.string().regex(/^\d{1,15}_[a-f0-9]{24}$/i, "Invalid cursor");
+
+// Cursor pagination (newest first). Replay loads windows from
+// /replay/window instead of one huge page.
 const listEventLogsSchema = z.object({
   params: z.object({
     workspaceId: workspaceIdParam,
   }),
-  query: z.object({
-    limit: z.coerce.number().min(1).max(5000).optional(),
-  }).optional(),
+  query: z
+    .object({
+      limit: z.coerce.number().int().min(1).max(500).optional(),
+      cursor: eventCursor.optional(),
+    })
+    .optional(),
 });
 
 export { createEventLogSchema, listEventLogsSchema };
