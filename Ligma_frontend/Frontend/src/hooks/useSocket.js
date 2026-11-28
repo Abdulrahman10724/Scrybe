@@ -139,6 +139,15 @@ return () => {
     }
   };
 
+  // Emit and wait for the server's ack. Resolves null when disconnected or
+  // when no ack arrives within timeoutMs.
+  const emitWithAck = (event, data, timeoutMs = 1500) =>
+    new Promise((resolve) => {
+      const socket = socketRef.current;
+      if (!socket?.connected) return resolve(null);
+      socket.timeout(timeoutMs).emit(event, data, (error, response) => resolve(error ? null : response));
+    });
+
   const on = (event, callback) => {
     socketRef.current?.on(event, callback);
   };
@@ -151,6 +160,7 @@ return () => {
     () => ({
       socket: socketRef.current,
       emit,
+      emitWithAck,
       on,
       off,
       status,

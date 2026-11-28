@@ -60,6 +60,8 @@ const sanitizeCanvasNode = (node) => {
     aiClassificationDescription: node.aiClassificationDescription || "",
     aiReferences: Array.isArray(node.aiReferences) ? [...node.aiReferences] : [],
     aiEmails: Array.isArray(node.aiEmails) ? [...node.aiEmails] : [],
+    // Bumped only by text/label changes (optimistic concurrency, B11).
+    textVersion: Number.isInteger(node.textVersion) ? node.textVersion : 0,
   };
 };
 
@@ -78,6 +80,7 @@ const NODE_LIST_PROJECTION = {
   allowedUserIds: 1,
   parentNodeId: 1,
   aiClassification: 1,
+  textVersion: 1,
   createdAt: 1,
   updatedAt: 1,
 };
@@ -122,6 +125,7 @@ const createNode = async ({ workspaceId, createdById, type, x, y, data, parentNo
     aiReferences: [],
     aiEmails: [],
     parentNodeId: parentNodeId ? new ObjectId(parentNodeId) : null,
+    textVersion: 0,
     createdAt: now,
     updatedAt: now,
   };
@@ -130,11 +134,20 @@ const createNode = async ({ workspaceId, createdById, type, x, y, data, parentNo
 
   return { ...nodeDocument, _id: result.insertedId };
 };
-const updateNode = async (nodeId, workspaceId, updateFields) => {
+// `expectedTextVersion` (optional): only update if the node's text version
+// still matches (returns null otherwise); `bumpTextVersion` increments it.
+const updateNode = async (nodeId, workspaceId, updateFields, { expectedTextVersion, bumpTextVersion = false } = {}) => {
   const now = new Date();
+  const filter = { _id: new ObjectId(nodeId), workspaceId: new ObjectId(workspaceId) };
+  if (Number.isInteger(expectedTextVersion)) {
+    filter.$or =
+      expectedTextVersion === 0
+        ? [{ textVersion: 0 }, { textVersion: { $exists: false } }]
+        : [{ textVersion: expectedTextVersion }];
+  }
   return getCanvasNodesCollection().findOneAndUpdate(
-    { _id: new ObjectId(nodeId), workspaceId: new ObjectId(workspaceId) },
-    { $set: { ...updateFields, updatedAt: now } },
+    filter,
+    { $set: { ...updateFields, updatedAt: now }, ...(bumpTextVersion ? { $inc: { textVersion: 1 } } : {}) },
     { returnDocument: "after", includeResultMetadata: false }
   );
 };

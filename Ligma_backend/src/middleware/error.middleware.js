@@ -32,6 +32,11 @@ const errorHandler = (err, req, res, next) => {
     response.errors = err.errors;
   }
 
+  // Structured details for the client (e.g. the current node on 409).
+  if (err.data && statusCode < 500) {
+    response.data = err.data;
+  }
+
   // Include stack trace in development mode only
   if (config.NODE_ENV === "development") {
     response.stack = err.stack;

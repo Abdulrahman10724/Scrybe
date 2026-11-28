@@ -38,6 +38,11 @@ export const updateCanvasNode = createAsyncThunk(
     try {
       return await canvasNodeService.update(workspaceId, nodeId, payload);
     } catch (error) {
+      // 409 NODE_CONFLICT: someone saved newer text; the response carries
+      // the current node (reducer below stores it).
+      if (error?.status === 409 && error?.code === "NODE_CONFLICT") {
+        return rejectWithValue(error.message, { conflict: true, node: error?.data?.data?.node || null });
+      }
       return rejectWithValue(error?.message || "Unable to update node");
     }
   }

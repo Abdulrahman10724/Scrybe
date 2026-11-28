@@ -212,7 +212,10 @@ export default function CanvasPage() {
     removeZone,
   } = usePresenceZones(workspaceId);
   // status
-  const { emit, on, off } = useSocket({ workspaceId, autoJoin: false });
+  const { emit, emitWithAck, on, off } = useSocket({ workspaceId, autoJoin: false });
+
+  // Soft edit locks held by OTHER users: nodeId -> { userId, name, seenAt }.
+  const [remoteEditLocks, setRemoteEditLocks] = useState({});
 
   const stageRef = useRef(null);
   const transformerRef = useRef(null);
@@ -729,7 +732,45 @@ export default function CanvasPage() {
     on("canvas:draft", handleRemoteDraft);
     on("canvas:data", handleNodeData);
     on("workspace:cursor", handleCursor);
+
+    // Soft edit locks of other users.
+    const handleEditing = (payload) => {
+      if (payload?.workspaceId !== workspaceId || payload.userId === currentUser?.id) return;
+      setRemoteEditLocks((locks) => ({
+        ...locks,
+        [payload.nodeId]: { userId: payload.userId, name: payload.name, seenAt: Date.now() },
+      }));
+    };
+    const handleEditingStopped = (payload) => {
+      if (payload?.workspaceId !== workspaceId) return;
+      setRemoteEditLocks((locks) => {
+        if (!locks[payload.nodeId]) return locks;
+        const next = { ...locks };
+        delete next[payload.nodeId];
+        return next;
+      });
+    };
+    const replaceLocks = (locks = []) => {
+      const next = {};
+      for (const lock of locks) {
+        if (lock.userId !== currentUser?.id) next[lock.nodeId] = { userId: lock.userId, name: lock.name, seenAt: Date.now() };
+      }
+      setRemoteEditLocks(next);
+    };
+    const handleEditingState = (payload) => {
+      if (payload?.workspaceId === workspaceId) replaceLocks(payload.locks);
+    };
+    on("canvas:editing", handleEditing);
+    on("canvas:editing-stopped", handleEditingStopped);
+    on("canvas:editing-state", handleEditingState);
+    emitWithAck("canvas:editing-list", { workspaceId }).then((response) => {
+      if (response?.locks) replaceLocks(response.locks);
+    });
+
     return () => {
+      off("canvas:editing", handleEditing);
+      off("canvas:editing-stopped", handleEditingStopped);
+      off("canvas:editing-state", handleEditingState);
       off("canvas:node-created", handleNodeCreated);
       off("canvas:node-updated", handleNodeUpdated);
       off("canvas:node-locked", handleNodeLocked);
@@ -743,7 +784,39 @@ export default function CanvasPage() {
       off("canvas:data", handleNodeData);
       off("workspace:cursor", handleCursor);
     };
+    // emitWithAck is recreated every render; the listeners only need it once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id, dispatch, off, on, workspaceId]);
+
+  // A holder that vanished without releasing (crash, lost network) stops
+  // heartbeating; drop its lock locally 35s after we last heard from it.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setRemoteEditLocks((locks) => {
+        const cutoff = Date.now() - 35000;
+        const stale = Object.keys(locks).filter((nodeId) => locks[nodeId].seenAt < cutoff);
+        if (!stale.length) return locks;
+        const next = { ...locks };
+        stale.forEach((nodeId) => delete next[nodeId]);
+        return next;
+      });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // While our editor is open: hold the lock (heartbeat every 10s), release
+  // it when the editor closes.
+  useEffect(() => {
+    if (!editingNodeId) return undefined;
+    const nodeId = editingNodeId;
+    const heartbeat = setInterval(() => emit("canvas:editing", { workspaceId, nodeId }), 10000);
+    return () => {
+      clearInterval(heartbeat);
+      emit("canvas:editing-stop", { workspaceId, nodeId });
+    };
+    // emit is recreated every render; only the node and workspace matter here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingNodeId, workspaceId]);
 
   useEffect(() => {
     const handleShortcuts = async (event) => {
@@ -1061,13 +1134,22 @@ export default function CanvasPage() {
       updateCanvasNode({
         workspaceId,
         nodeId: editingNodeId,
-        payload: { data: nextData },
+        // The text version we started editing from; the server refuses
+        // (409) if someone saved newer text meanwhile.
+        payload: { data: nextData, expectedTextVersion: node.textVersion ?? 0 },
       }),
     );
 
     savingTextRef.current = false;
 
     if (updateCanvasNode.rejected.match(result)) {
+      if (result.meta?.conflict) {
+        // Keep their text: show the latest version instead of overwriting.
+        if (result.meta.node) dispatch(upsertNodeLocally(result.meta.node));
+        toast.warning("This note was changed by someone else while you were editing. Showing the latest text.");
+        setEditingNodeId(null);
+        return;
+      }
       toast.error(result.payload || "Failed to update node");
       return;
     }
@@ -1554,17 +1636,32 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
   }, []);
 
   const handleNodeDoubleClick = useCallback(
-    (nodeId) => {
+    async (nodeId) => {
       const node = nodesMap[nodeId];
       if (!node) return;
       if (!computeNodePermissions(node, workspaceRole, currentUser?.id).canEdit)
         return;
 
+      // Someone else is editing this node's text: their editor wins.
+      const heldBy = remoteEditLocks[nodeId];
+      if (heldBy) {
+        toast.info(`${heldBy.name || "Someone"} is editing this note.`);
+        return;
+      }
+      const lock = await emitWithAck("canvas:editing", { workspaceId, nodeId });
+      if (lock && lock.ok === false && lock.reason === "locked") {
+        toast.info(`${lock.holder?.name || "Someone"} is editing this note.`);
+        return;
+      }
+      // No ack (offline): edit anyway; the textVersion check protects saves.
+
       setSelectedNodeIds([nodeId]);
       setEditingNodeId(nodeId);
       setEditingValue(getNodeTextValue(node));
     },
-    [getNodeTextValue, nodesMap, workspaceRole, currentUser?.id],
+    // emitWithAck is recreated every render; it has no state of its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [getNodeTextValue, nodesMap, workspaceRole, currentUser?.id, remoteEditLocks, workspaceId],
   );
 
   const transformEmitTimersRef = useRef({});
@@ -2870,6 +2967,24 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
           {hoveredTooltip}
         </div>
       )}
+
+      {/* Other users' soft edit locks */}
+      {Object.entries(remoteEditLocks).map(([nodeId, lock]) => {
+        const node = nodesMap[nodeId];
+        if (!node) return null;
+        return (
+          <div
+            key={`edit-lock-${nodeId}`}
+            className="pointer-events-none absolute z-20 rounded-full bg-[color:var(--warning)] px-2 py-0.5 text-[11px] font-semibold text-white shadow"
+            style={{
+              left: `${node.x * viewport.scale + viewport.x}px`,
+              top: `${node.y * viewport.scale + viewport.y - 24}px`,
+            }}
+          >
+            {lock.name || "Someone"} is editing
+          </div>
+        );
+      })}
 
       {editingNodeId &&
         selectedNodeBounds &&

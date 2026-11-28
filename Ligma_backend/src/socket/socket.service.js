@@ -14,10 +14,12 @@ import { getCollection } from "../config/db.config.js";
 import { registerChatHandlers, clearTypingForUser } from "./zonesChat.socket.js";
 import { findZoneAtPoint, invalidateZoneCache } from "../services/zone-presence.service.js";
 import { createPresenceStore } from "./presence-store.js";
+import { createEditLockStore } from "./edit-lock-store.js";
 
 let io;
 let adapterClients = [];
 let store;
+let editLocks;
 let heartbeatTimer;
 
 // Local to this instance: which workspaces each socket joined, its role per
@@ -175,6 +177,15 @@ const cleanupLocalWorkspaceState = ({ workspaceId, userId = null }) => {
   }
 };
 
+// Releases a user's (or one socket's) edit locks in a workspace and tells
+// the room.
+const releaseEditLocks = async (workspaceId, holder) => {
+  const released = await editLocks.releaseHolder(workspaceId, holder);
+  for (const nodeId of released) {
+    io?.to(workspaceRoom(workspaceId)).emit("canvas:editing-stopped", { workspaceId, nodeId, userId: holder.userId });
+  }
+};
+
 const broadcastWorkspaceCleanup = async (payload) => {
   cleanupLocalWorkspaceState(payload);
   await emitToOtherInstances(LOCAL_CLEANUP_EVENT, payload);
@@ -182,6 +193,7 @@ const broadcastWorkspaceCleanup = async (payload) => {
   // Shared state, once (every instance's sockets have left by now).
   const { workspaceId, userId } = payload;
   if (userId) {
+    await releaseEditLocks(workspaceId, { userId });
     await store.removeUser(workspaceId, userId);
     await clearTypingForUser(store, userId, workspaceId);
     await emitWorkspacePresence(workspaceId);
@@ -254,6 +266,7 @@ const canEditWorkspace = (socket, workspaceId) => {
 
 const initSocket = (server) => {
   store = createPresenceStore();
+  editLocks = createEditLockStore();
   io = new Server(server, {
     cors: {
       origin: config.SOCKET_CORS_ORIGIN || config.CLIENT_URL,
@@ -316,6 +329,8 @@ const initSocket = (server) => {
       roles: new Map(),
       // workspaceId -> last zone this socket reported (skip unchanged).
       zones: new Map(),
+      // "workspaceId|nodeId" edit locks held by this socket.
+      editLocks: new Set(),
     });
 
     // Token-bucket limits for high-frequency events (drop excess silently,
@@ -349,6 +364,11 @@ const initSocket = (server) => {
 
         await store.join(workspaceId, socket.user, socket.id);
         await emitWorkspacePresence(workspaceId);
+        // Who is editing which node right now (for the joining client).
+        socket.emit("canvas:editing-state", {
+          workspaceId,
+          locks: (await editLocks.list(workspaceId)).map(({ nodeId, userId, name, expiresAt }) => ({ nodeId, userId, name, expiresAt })),
+        });
 
         ack?.({ success: true });
       } catch (error) {
@@ -537,6 +557,53 @@ const initSocket = (server) => {
       }
     });
 
+    // Soft text-edit lock. Sent when the editor opens and every ~10s while
+    // it stays open (heartbeat); the lock expires 30s after the last one.
+    socket.on("canvas:editing", async ({ workspaceId, nodeId } = {}, ack) => {
+      try {
+        if (typeof workspaceId !== "string" || typeof nodeId !== "string") return ack?.({ ok: false });
+        if (!(await relayNodeAccess(socket, workspaceId, nodeId))) return ack?.({ ok: false, reason: "forbidden" });
+        const result = await editLocks.acquire(workspaceId, nodeId, { userId: socket.user.id, name: socket.user.name, socketId: socket.id });
+        if (!result.ok) {
+          return ack?.({ ok: false, reason: "locked", holder: { userId: result.holder.userId, name: result.holder.name } });
+        }
+        socketMetaById.get(socket.id)?.editLocks.add(`${workspaceId}|${nodeId}`);
+        socket.to(workspaceRoom(workspaceId)).emit("canvas:editing", {
+          workspaceId,
+          nodeId,
+          userId: socket.user.id,
+          name: socket.user.name,
+          expiresAt: result.holder.expiresAt,
+        });
+        return ack?.({ ok: true, expiresAt: result.holder.expiresAt });
+      } catch {
+        return ack?.({ ok: false });
+      }
+    });
+
+    // Current locks, for a canvas that mounts after workspace:join.
+    socket.on("canvas:editing-list", async ({ workspaceId } = {}, ack) => {
+      if (!isInWorkspaceRoom(socket, workspaceId)) return ack?.({ locks: [] });
+      try {
+        const locks = await editLocks.list(workspaceId);
+        return ack?.({ locks: locks.map(({ nodeId, userId, name, expiresAt }) => ({ nodeId, userId, name, expiresAt })) });
+      } catch {
+        return ack?.({ locks: [] });
+      }
+    });
+
+    socket.on("canvas:editing-stop", async ({ workspaceId, nodeId } = {}) => {
+      try {
+        if (typeof workspaceId !== "string" || typeof nodeId !== "string") return;
+        socketMetaById.get(socket.id)?.editLocks.delete(`${workspaceId}|${nodeId}`);
+        if (await editLocks.release(workspaceId, nodeId, { userId: socket.user.id, socketId: socket.id })) {
+          io.to(workspaceRoom(workspaceId)).emit("canvas:editing-stopped", { workspaceId, nodeId, userId: socket.user.id });
+        }
+      } catch {
+        /* best effort: the lock expires on its own */
+      }
+    });
+
     // Phase 14/15 — chat handlers (typing, channel room subscribe, message broadcasts)
     registerChatHandlers(io, socket, store);
 
@@ -548,6 +615,11 @@ const initSocket = (server) => {
       try {
         for (const workspaceId of meta?.joinedWorkspaces || []) {
           await leaveWorkspaceForSocket(socket, workspaceId);
+        }
+        // A closed tab releases its edit locks at once (not after the TTL).
+        const lockWorkspaces = new Set([...(meta?.editLocks || [])].map((entry) => entry.split("|")[0]));
+        for (const workspaceId of lockWorkspaces) {
+          await releaseEditLocks(workspaceId, { userId: socket.user.id, socketId: socket.id });
         }
         if (!socketsOfUser(socket.user.id).length) {
           await clearTypingForUser(store, socket.user.id);

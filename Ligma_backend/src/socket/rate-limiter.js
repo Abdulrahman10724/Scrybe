@@ -19,6 +19,9 @@ const EVENT_TO_CLASS = {
   "canvas:text": "realtime",
   "canvas:draft": "realtime",
   "chat:typing": "typing",
+  "canvas:editing": "typing",
+  "canvas:editing-stop": "typing",
+  "canvas:editing-list": "typing",
   "chat:stopped-typing": "typing",
 };
 

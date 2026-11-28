@@ -29,6 +29,18 @@ const toIsoString = (value) => (value ? new Date(value).toISOString() : null);
 
 const NODE_GEOMETRY_KEYS = new Set(["width", "height", "radius", "dx", "dy"]);
 
+// Which data key holds a node's user text (same mapping as the client).
+const TEXT_KEY_BY_TYPE = {
+  sticky: "text",
+  text: "text",
+  rectangle: "label",
+  circle: "label",
+  arrow: "label",
+  diamond: "label",
+  triangle: "label",
+  line: "label",
+};
+
 const pickKeys = (object, keys) => {
   const result = {};
   for (const key of keys) {
@@ -207,7 +219,26 @@ const updateCanvasNode = async (workspaceId, userId, nodeId, payload) => {
       : null;
   }
 
-  const updated = await updateNode(nodeId, workspaceId, updateFields);
+  // Text/label edits are versioned: a client that edited an older version
+  // gets 409 NODE_CONFLICT with the current node instead of overwriting.
+  const textField = TEXT_KEY_BY_TYPE[existing.type];
+  const textChanges =
+    payload.data !== undefined &&
+    Object.prototype.hasOwnProperty.call(payload.data, textField) &&
+    payload.data[textField] !== existing.data?.[textField];
+
+  const updated = await updateNode(nodeId, workspaceId, updateFields, {
+    expectedTextVersion: textChanges ? payload.expectedTextVersion : undefined,
+    bumpTextVersion: textChanges,
+  });
+  if (!updated) {
+    const current = await findNodeById(nodeId);
+    const error = new Error("This note was changed by someone else while you were editing.");
+    error.statusCode = 409;
+    error.code = "NODE_CONFLICT";
+    error.data = { node: sanitizeCanvasNode(current) };
+    throw error;
+  }
   const sanitized = sanitizeCanvasNode(updated);
 
   const event = buildNodeUpdateEvent(existing, sanitized, payload);
