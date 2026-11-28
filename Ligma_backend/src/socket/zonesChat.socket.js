@@ -3,21 +3,19 @@
 // existing RBAC service for access checks. No new connection is opened.
 //
 // Adds:
-//   * workspace:zone-cursor  → best-effort updates of which zone each user is in
 //   * zone:created/updated/deleted  → public broadcasts
 //   * chat:join-channel / chat:leave-channel → room management
 //   * chat:typing / chat:stopped-typing → typing indicator
 //   * chat:message / chat:message-updated / chat:message-deleted → broadcasts
 //   * chat:channel-created / chat:channel-deleted → broadcasts
 
-import { assertWorkspaceAccess, assertWorkspaceEditAccess } from "../services/member.service.js";
+import { assertWorkspaceAccess } from "../services/member.service.js";
 import {
   findZoneAtPoint,
   updateUserZonePresence,
   removeUserFromAllZones,
   getZonePresenceSnapshot,
 } from "../services/zone-presence.service.js";
-import { socketSchemas } from "../validation/node-data.schema.js";
 import { assertChannelVisible } from "../services/channel.service.js";
 import { findChannelById } from "../models/channel.model.js";
 let _io = null;
@@ -49,16 +47,6 @@ const registerZoneCursorHandler = (io, socket) => {
 // Accepts a payload from clients that haven't been able to compute the zone.
 const registerChatHandlers = (io, socket) => {
   _io = io;
-
-  socket.on("workspace:zone-cursor", async ({ workspaceId, x, y } = {}) => {
-    try {
-      if (!socketSchemas.cursor.safeParse({ workspaceId, x, y }).success) return;
-      if (!inWorkspaceRoom(socket, workspaceId)) return;
-      await assertWorkspaceAccess(workspaceId, socket.user.id);
-      const zoneId = await findZoneAtPoint(workspaceId, { x, y });
-      updateUserZonePresence(io, { workspaceId, user: socket.user, zoneId });
-    } catch { /* best-effort */ }
-  });
 
   socket.on("chat:join-channel", async ({ workspaceId, channelId } = {}, ack) => {
     try {

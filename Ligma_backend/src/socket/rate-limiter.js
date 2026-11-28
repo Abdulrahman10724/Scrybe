@@ -11,7 +11,6 @@ const EVENT_CLASSES = {
 
 const EVENT_TO_CLASS = {
   "workspace:cursor": "realtime",
-  "workspace:zone-cursor": "realtime",
   "canvas:drag": "realtime",
   "canvas:resize": "realtime",
   "canvas:rotate": "realtime",

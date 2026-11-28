@@ -6,33 +6,38 @@
 
 import { findZonesByWorkspace, sanitizeZone } from "../models/zone.model.js";
 
-const zonesCache = new Map(); // workspaceId -> { zones: [{...}], ts: timestamp }
-const CACHE_TTL_MS = 4000;
-
-// Scrybe_backend/src/services/zone-presence.service.js
-// (add near top, after CACHE_TTL_MS)
-
+// Zones per workspace, kept until a zone of that workspace is created,
+// updated or deleted (invalidateZoneCache, applied on every instance via
+// syncAccessChange). Cursor events never query MongoDB once loaded.
+const zonesCache = new Map(); // workspaceId -> { zones, loadedAt }
+const pendingLoads = new Map(); // workspaceId -> Promise (dedupe concurrent misses)
+const zoneGeneration = new Map(); // workspaceId -> invalidation counter
 const MAX_CACHE_ENTRIES = 500;
 
 const getCachedZones = async (workspaceId) => {
   const cached = zonesCache.get(workspaceId);
-  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-    return cached.zones;
-  }
-  const raw = await findZonesByWorkspace(workspaceId);
-  const zones = raw.map(sanitizeZone);
-  zonesCache.set(workspaceId, { zones, ts: Date.now() });
+  if (cached) return cached.zones;
 
-  // Cheap unbounded-growth guard: if too many distinct workspaces have been
-  // cached, drop the oldest entries rather than let the Map grow forever.
-  if (zonesCache.size > MAX_CACHE_ENTRIES) {
-    const entries = [...zonesCache.entries()].sort((a, b) => a[1].ts - b[1].ts);
-    const toRemove = entries.slice(0, zonesCache.size - MAX_CACHE_ENTRIES);
-    for (const [key] of toRemove) zonesCache.delete(key);
+  if (!pendingLoads.has(workspaceId)) {
+    const startedAt = zoneGeneration.get(workspaceId) || 0;
+    const load = findZonesByWorkspace(workspaceId)
+      .then((raw) => {
+        const zones = raw.map(sanitizeZone);
+        // Skip caching if the zones changed while we were reading.
+        if ((zoneGeneration.get(workspaceId) || 0) === startedAt) {
+          zonesCache.set(workspaceId, { zones, loadedAt: Date.now() });
+          if (zonesCache.size > MAX_CACHE_ENTRIES) {
+            zonesCache.delete(zonesCache.keys().next().value);
+          }
+        }
+        return zones;
+      })
+      .finally(() => pendingLoads.delete(workspaceId));
+    pendingLoads.set(workspaceId, load);
   }
-
-  return zones;
+  return pendingLoads.get(workspaceId);
 };
+
 // workspaceId → Map<zoneId, Map<userId, userInfo>>
 const zonePresence = new Map();
 
@@ -58,6 +63,7 @@ const findZoneAtPoint = async (workspaceId, { x, y }) => {
 };
 
 const invalidateZoneCache = (workspaceId) => {
+  zoneGeneration.set(workspaceId, (zoneGeneration.get(workspaceId) || 0) + 1);
   zonesCache.delete(workspaceId);
 };
 

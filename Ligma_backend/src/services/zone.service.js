@@ -7,8 +7,7 @@ import {
   sanitizeZone,
 } from "../models/zone.model.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess } from "./member.service.js";
-import { emitWorkspaceEvent } from "../socket/socket.service.js";
-import { invalidateZoneCache } from "./zone-presence.service.js";
+import { emitWorkspaceEvent, syncAccessChange } from "../socket/socket.service.js";
 
 
 const HEX_COLOR = /^#([A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/;
@@ -42,7 +41,7 @@ const createZone = async (workspaceId, actorId, data) => {
     err.statusCode = 400;
     throw err;
   }
-  invalidateZoneCache(workspaceId);
+  await syncAccessChange({ type: "zones", workspaceId });
   const created = await createZoneModel({
     workspaceId,
     createdBy: actorId,
@@ -93,7 +92,7 @@ const updateZone = async (workspaceId, zoneId, actorId, data) => {
   if (data.height !== undefined) fields.height = Number(data.height);
   if (data.collapsed !== undefined) fields.collapsed = Boolean(data.collapsed);   
 
-  invalidateZoneCache(workspaceId);
+  await syncAccessChange({ type: "zones", workspaceId });
   const updated = await updateZoneModel(zoneId, workspaceId, fields);
   const sanitized = sanitizeZone(updated);
   try {
@@ -112,7 +111,7 @@ const deleteZone = async (workspaceId, zoneId, actorId) => {
     err.statusCode = 404;
     throw err;
   }
-  invalidateZoneCache(workspaceId);
+  await syncAccessChange({ type: "zones", workspaceId });
   await deleteZoneModel(zoneId, workspaceId);
   try {
     emitWorkspaceEvent(workspaceId, "zone:deleted", { zoneId, workspaceId });

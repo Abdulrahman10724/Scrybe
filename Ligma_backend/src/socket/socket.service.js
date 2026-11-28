@@ -21,6 +21,7 @@ import {
   updateUserZonePresence,
   removeUserFromAllZones,
   clearWorkspaceZoneState,
+  invalidateZoneCache,
 } from "../services/zone-presence.service.js";
 
 let io;
@@ -71,6 +72,7 @@ const socketsOfUser = (userId) =>
 //   { type: "role", workspaceId, userId, role }  role changed
 //   { type: "node", workspaceId, nodeId }        lock/unlock/permissions/delete
 //   { type: "workspace", workspaceId }           all nodes of a workspace
+//   { type: "zones", workspaceId }               zones created/updated/deleted
 const applyAccessChange = (change) => {
   if (!change?.workspaceId) return;
   if (change.type === "role") {
@@ -81,6 +83,8 @@ const applyAccessChange = (change) => {
     invalidateNode(change.workspaceId, change.nodeId);
   } else if (change.type === "workspace") {
     invalidateWorkspaceNodes(change.workspaceId);
+  } else if (change.type === "zones") {
+    invalidateZoneCache(change.workspaceId);
   }
 };
 
