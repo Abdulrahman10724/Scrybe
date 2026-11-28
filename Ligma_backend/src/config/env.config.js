@@ -12,6 +12,9 @@ dotenv.config({ path: path.join(__dirname, "../../.env") });
 const isProd = process.env.NODE_ENV === "production";
 
 const envSchema = z.object({
+  // Process roles (index.js): API and/or BullMQ workers.
+  RUN_API: z.string().optional().default("true").transform((v) => v.toLowerCase() !== "false"),
+  RUN_WORKERS: z.string().optional().default("true").transform((v) => v.toLowerCase() !== "false"),
   PORT: z.string().transform((val) => parseInt(val, 10)).default("5000"),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
