@@ -108,14 +108,16 @@ try {
     const stage = window.Konva?.stages?.[0];
     // A node near the middle of the viewport (corners are covered by UI panels).
     const box = stage.container().getBoundingClientRect();
-    const shape = stage
-      ?.find((n) => n.draggable?.() && n !== stage)
-      .find((n) => {
-        const r = n.getClientRect();
-        const cx = r.x + r.width / 2;
-        const cy = r.y + r.height / 2;
-        return cx > box.width * 0.35 && cx < box.width * 0.65 && cy > box.height * 0.35 && cy < box.height * 0.65;
-      });
+    const draggable = stage?.find((n) => n.draggable?.() && n !== stage) ?? [];
+    const inBand = (n, lo, hi) => {
+      const r = n.getClientRect();
+      const cx = r.x + r.width / 2;
+      const cy = r.y + r.height / 2;
+      return cx > box.width * lo && cx < box.width * hi && cy > box.height * lo && cy < box.height * hi;
+    };
+    // Prefer the middle of the viewport; the pan gesture can leave it empty.
+    const shape = draggable.find((n) => inBand(n, 0.35, 0.65)) ?? draggable.find((n) => inBand(n, 0.2, 0.8));
+    window.__draggableCount = draggable.length;
     if (!shape) return null;
     const r = shape.getClientRect();
     const c = stage.container().getBoundingClientRect();
@@ -133,7 +135,7 @@ try {
       return { ...window.__dragStart, endX: s?.x(), endY: s?.y() };
     });
   } else {
-    results["drag one node"] = { error: "no draggable node found" };
+    results["drag one node"] = { error: "no draggable node on screen", draggable: await page.evaluate(() => window.__draggableCount) };
   }
 
   results.nodesRendered = await page.evaluate(() => {
