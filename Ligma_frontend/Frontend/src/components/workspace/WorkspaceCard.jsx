@@ -8,6 +8,7 @@ import {
 } from "../ui/context-menu";
 import DeleteWorkspaceDialog from "./DeleteWorkspaceDialog";
 import HideWorkspaceDialog from "./HideWorkspaceDialog";
+import { prefetchWorkspaceRoute } from "../../routes/lazyPages";
 
 export default function WorkspaceCard({ workspace, onClick, canManage = false }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -28,6 +29,9 @@ export default function WorkspaceCard({ workspace, onClick, canManage = false })
     <button
       type="button"
       onClick={onClick}
+      // Start downloading the workspace + canvas chunks before the click.
+      onMouseEnter={prefetchWorkspaceRoute}
+      onFocus={prefetchWorkspaceRoute}
       className="group cursor-pointer text-left w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)] overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[color:var(--primary)]/50 hover:shadow-[var(--shadow-md)] focus-visible:outline-2 focus-visible:outline-[color:var(--primary)]"
     >
       <div className="h-1 bg-[color:var(--primary)] opacity-80 group-hover:opacity-100 transition-opacity" />
