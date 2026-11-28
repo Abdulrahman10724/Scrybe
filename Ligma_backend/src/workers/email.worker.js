@@ -17,13 +17,13 @@ const processEmailJob = async (job) => {
 
   if (payload.type === "verification") {
     const result = await sendVerificationEmail({ to: payload.to, name: payload.name, token: payload.token });
-    logger.info("email.worker: verification email sent", { jobId: job.id, skipped: Boolean(result?.skipped) });
+    logger.debug("email.worker: verification email sent", { jobId: job.id, skipped: Boolean(result?.skipped) });
     return result;
   }
 
   if (payload.type === "password-reset") {
     const result = await sendPasswordResetEmail({ to: payload.to, name: payload.name, token: payload.token });
-    logger.info("email.worker: password reset email sent", { jobId: job.id, skipped: Boolean(result?.skipped) });
+    logger.debug("email.worker: password reset email sent", { jobId: job.id, skipped: Boolean(result?.skipped) });
     return result;
   }
 
@@ -31,7 +31,7 @@ const processEmailJob = async (job) => {
   // the invitation revoked, while the job waited in the queue.
   const invitation = await findInvitationById(payload.invitationId);
   if (!invitation || invitation.status !== "Pending") {
-    logger.info("email.worker: invitation gone or no longer pending, email skipped", { jobId: job.id });
+    logger.debug("email.worker: invitation gone or no longer pending, email skipped", { jobId: job.id });
     return { skipped: "invitation-inactive" };
   }
 
@@ -42,7 +42,7 @@ const processEmailJob = async (job) => {
     role: payload.role,
     inviteLink: payload.inviteLink,
   });
-  logger.info("email.worker: invitation email sent", { jobId: job.id, skipped: Boolean(result?.skipped) });
+  logger.debug("email.worker: invitation email sent", { jobId: job.id, skipped: Boolean(result?.skipped) });
   return result;
 };
 
@@ -52,8 +52,8 @@ const createEmailWorker = () => {
   }
 
 emailWorker = registerBullMQWorker(new Worker(EMAIL_QUEUE_NAME, processEmailJob, buildBullMQWorkerOptions("email")));
-  emailWorker.on("active", (job) => logger.info("email.worker: started", { jobId: job.id, type: job.data?.type }));
-  emailWorker.on("completed", (job) => logger.info("email.worker: completed", { jobId: job.id }));
+  emailWorker.on("active", (job) => logger.debug("email.worker: started", { jobId: job.id, type: job.data?.type }));
+  emailWorker.on("completed", (job) => logger.debug("email.worker: completed", { jobId: job.id }));
   emailWorker.on("failed", (job, error) => logger.error("email.worker: failed", { jobId: job?.id, message: error?.message }));
   emailWorker.on("error", (error) => logger.error(`email.worker: error ${error.message}`));
 

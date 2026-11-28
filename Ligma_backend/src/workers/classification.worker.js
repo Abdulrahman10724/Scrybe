@@ -52,7 +52,7 @@ const processClassificationJob = async (job) => {
   const payload = classificationJobSchema.parse(job.data);
 
   if (!(await findWorkspaceById(payload.workspaceId))) {
-    logger.info("classification.worker: workspace deleted, job skipped", {
+    logger.debug("classification.worker: workspace deleted, job skipped", {
       jobId: job.id,
       workspaceId: payload.workspaceId,
     });
@@ -82,7 +82,7 @@ const processClassificationJob = async (job) => {
     currentNodeUpdatedAt &&
     currentNodeUpdatedAt !== payload.nodeUpdatedAt
   ) {
-    logger.info("classification.worker: stale job skipped", {
+    logger.debug("classification.worker: stale job skipped", {
       jobId: job.id,
       nodeId: payload.nodeId,
     });
@@ -93,7 +93,7 @@ const processClassificationJob = async (job) => {
   const text = getNodeText(currentNode);
 
   if (!text.trim()) {
-    logger.info("classification.worker: empty text skipped", {
+    logger.debug("classification.worker: empty text skipped", {
       jobId: job.id,
       nodeId: payload.nodeId,
     });
@@ -101,7 +101,7 @@ const processClassificationJob = async (job) => {
   }
 
   if (currentNode.aiClassificationJobId === job.id && existingClassification) {
-    logger.info("classification.worker: duplicate job rehydrated", {
+    logger.debug("classification.worker: duplicate job rehydrated", {
       jobId: job.id,
       nodeId: payload.nodeId,
     });
@@ -136,7 +136,7 @@ const processClassificationJob = async (job) => {
     (classificationResult.references?.length ? "Reference" : null);
 
   if (!classification) {
-    logger.info("classification.worker: no classification returned", {
+    logger.debug("classification.worker: no classification returned", {
       jobId: job.id,
       nodeId: payload.nodeId,
     });
@@ -184,7 +184,7 @@ const processClassificationJob = async (job) => {
   }
   
 
-  logger.info(`classification.worker: processed node ${payload.nodeId}`, {
+  logger.debug(`classification.worker: processed node ${payload.nodeId}`, {
     jobId: job.id,
     classification,
   });
@@ -205,13 +205,13 @@ const createClassificationWorker = () => {
 );
 
   classificationWorker.on("active", (job) => {
-    logger.info("classification.worker: started", {
+    logger.debug("classification.worker: started", {
       jobId: job.id,
       nodeId: job.data?.nodeId,
     });
   });
   classificationWorker.on("completed", (job) => {
-    logger.info("classification.worker: completed", { jobId: job.id });
+    logger.debug("classification.worker: completed", { jobId: job.id });
   });
   classificationWorker.on("failed", (job, error) => {
     logger.error("classification.worker: failed", {

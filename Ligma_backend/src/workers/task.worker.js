@@ -19,13 +19,13 @@ const processTaskJob = async (job) => {
   // A workspace deleted after the job was queued: nothing left to do, and
   // retrying would only fail 5 times on "Workspace not found".
   if (!(await findWorkspaceById(payload.workspaceId))) {
-    logger.info("task.worker: workspace deleted, job skipped", { jobId: job.id, workspaceId: payload.workspaceId });
+    logger.debug("task.worker: workspace deleted, job skipped", { jobId: job.id, workspaceId: payload.workspaceId });
     return { skipped: "workspace-deleted" };
   }
 
   if (payload.action === "delete") {
     await taskService.removeTaskForNode(payload.workspaceId, payload.nodeId, payload.actorId || null);
-    logger.info("task.worker: deleted task for node", { jobId: job.id, nodeId: payload.nodeId });
+    logger.debug("task.worker: deleted task for node", { jobId: job.id, nodeId: payload.nodeId });
     return { action: "delete" };
   }
 
@@ -40,14 +40,14 @@ const processTaskJob = async (job) => {
   }
 
   if (payload.nodeUpdatedAt && node.updatedAt && new Date(node.updatedAt).toISOString() !== payload.nodeUpdatedAt) {
-    logger.info("task.worker: stale job skipped", { jobId: job.id, nodeId: payload.nodeId });
+    logger.debug("task.worker: stale job skipped", { jobId: job.id, nodeId: payload.nodeId });
     return { skipped: "stale-node-revision" };
   }
 
   const taskData = payload.taskData || {};
   const task = await taskService.updateTaskForNode(payload.workspaceId, payload.nodeId, taskData, payload.actorId || null);
 
-  logger.info("task.worker: upserted task", { jobId: job.id, nodeId: payload.nodeId, taskId: task?.id || null });
+  logger.debug("task.worker: upserted task", { jobId: job.id, nodeId: payload.nodeId, taskId: task?.id || null });
   return { taskId: task?.id || null };
 };
 
@@ -57,8 +57,8 @@ const createTaskWorker = () => {
   }
 
 taskWorker = registerBullMQWorker(new Worker(TASK_QUEUE_NAME, processTaskJob, buildBullMQWorkerOptions("task")));
-  taskWorker.on("active", (job) => logger.info("task.worker: started", { jobId: job.id, action: job.data?.action }));
-  taskWorker.on("completed", (job) => logger.info("task.worker: completed", { jobId: job.id }));
+  taskWorker.on("active", (job) => logger.debug("task.worker: started", { jobId: job.id, action: job.data?.action }));
+  taskWorker.on("completed", (job) => logger.debug("task.worker: completed", { jobId: job.id }));
   taskWorker.on("failed", (job, error) => logger.error("task.worker: failed", { jobId: job?.id, message: error?.message }));
   taskWorker.on("error", (error) => logger.error(`task.worker: error ${error.message}`));
 

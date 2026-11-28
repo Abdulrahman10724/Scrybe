@@ -262,7 +262,7 @@ const initSocket = (server) => {
     // (access revoked, role changed, workspace deleted).
     socket.join(userRoom(socket.user.id));
 
-    logger.info(`🔌 Socket connected: ${socket.id}`);
+    logger.debug(`🔌 Socket connected: ${socket.id}`);
 
     socket.on("workspace:join", async ({ workspaceId } = {}, ack) => {
       try {
@@ -461,7 +461,7 @@ const initSocket = (server) => {
       // Zone/workspace presence is released per socket (last tab wins).
       cleanupChatForSocket(socket);
       cleanupSocketRooms(socket);
-      logger.info(`🔌 Socket disconnected: ${socket.id} | Reason: ${reason}`);
+      logger.debug(`🔌 Socket disconnected: ${socket.id} | Reason: ${reason}`);
     });
   });
 

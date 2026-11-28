@@ -22,7 +22,7 @@ const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
     await assertWorkspaceEditAccess(workspaceId, actorId); 
   const existing = nodeId ? await findTaskByNodeId(workspaceId, nodeId) : null;
   if (existing) {
-    logger.info(`task.service: task already exists for node=${nodeId} task=${existing._id}`);
+    logger.debug(`task.service: task already exists for node=${nodeId} task=${existing._id}`);
     return sanitizeTask(existing);
   }
 
@@ -41,7 +41,7 @@ const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
   };
 
   const created = await createTask(doc);
-  logger.info(`task.service: created task id=${created._id} for node=${nodeId}`);
+  logger.debug(`task.service: created task id=${created._id} for node=${nodeId}`);
   const sanitized = sanitizeTask(created);
 
   try {
@@ -135,7 +135,7 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
   }
 
   await deleteTask(existing._id.toString(), workspaceId);
-  logger.info(`task.service: removed task ${existing._id} for node=${nodeId}`);
+  logger.debug(`task.service: removed task ${existing._id} for node=${nodeId}`);
 
   try {
     await appendEvent({
@@ -160,7 +160,7 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
     const col = await (await import("../config/db.config.js")).getCollection("tasks");
     const { ObjectId } = await import("mongodb");
     const res = await col.deleteMany({ workspaceId: new ObjectId(workspaceId), parentTaskId: new ObjectId(existing._id) });
-    if (res.deletedCount > 0) logger.info(`task.service: also removed ${res.deletedCount} subtasks for parent=${existing._id}`);
+    if (res.deletedCount > 0) logger.debug(`task.service: also removed ${res.deletedCount} subtasks for parent=${existing._id}`);
   } catch (err) {
     logger.warn("task.service: failed to cascade-delete subtasks", err?.message || err);
   }
@@ -190,7 +190,7 @@ const removeTaskById = async (workspaceId, taskId, actorId = null) => {
   }
 
   await deleteTask(taskId, workspaceId);
-  logger.info(`task.service: removed task ${taskId} (nodeId=${existing.nodeId || "null"})`);
+  logger.debug(`task.service: removed task ${taskId} (nodeId=${existing.nodeId || "null"})`);
 
   try {
     await appendEvent({
@@ -213,7 +213,7 @@ const removeTaskById = async (workspaceId, taskId, actorId = null) => {
     const col = await (await import("../config/db.config.js")).getCollection("tasks");
     const { ObjectId } = await import("mongodb");
     const res = await col.deleteMany({ workspaceId: new ObjectId(workspaceId), parentTaskId: new ObjectId(existing._id) });
-    if (res.deletedCount > 0) logger.info(`task.service: cascade-deleted ${res.deletedCount} subtasks for parent=${taskId}`);
+    if (res.deletedCount > 0) logger.debug(`task.service: cascade-deleted ${res.deletedCount} subtasks for parent=${taskId}`);
   } catch (err) {
     logger.warn("task.service: failed to cascade-delete subtasks", err?.message || err);
   }

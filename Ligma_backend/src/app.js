@@ -1,7 +1,6 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import compression from "compression";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
@@ -9,6 +8,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import config from "./config/env.config.js";
 import { getBullMQHealth } from "./config/bullmq.config.js";
 import errorHandler from "./middleware/error.middleware.js";
+import requestLogger from "./middleware/request-log.middleware.js";
 import { forwardedChain, peerAddress } from "./utils/client-ip.util.js";
 import { requireHealthToken } from "./middleware/health-token.middleware.js";
 
@@ -46,7 +46,7 @@ const createApp = ({ isBackgroundJobsEnabled = () => false } = {}) => {
   app.use(express.urlencoded({ extended: true, limit: "256kb" }));
   app.use(cookieParser());
   if (config.NODE_ENV !== "test") {
-    app.use(morgan(config.NODE_ENV === "development" ? "dev" : "combined"));
+    app.use(requestLogger);
   }
 
   // Global rate limiter

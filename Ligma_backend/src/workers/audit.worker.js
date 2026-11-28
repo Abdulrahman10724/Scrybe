@@ -13,7 +13,7 @@ let auditWorker;
 const processAuditJob = async (job) => {
   const payload = auditEventJobSchema.parse(job.data);
   const event = await appendEvent(payload);
-  logger.info("audit.worker: appended audit event", { jobId: job.id, eventType: payload.eventType, eventId: event?.id || null });
+  logger.debug("audit.worker: appended audit event", { jobId: job.id, eventType: payload.eventType, eventId: event?.id || null });
   return event;
 };
 
@@ -23,8 +23,8 @@ const createAuditWorker = () => {
   }
 
   auditWorker = registerBullMQWorker(new Worker(AUDIT_QUEUE_NAME, processAuditJob, buildBullMQWorkerOptions("audit")));
-  auditWorker.on("active", (job) => logger.info("audit.worker: started", { jobId: job.id, eventType: job.data?.eventType }));
-  auditWorker.on("completed", (job) => logger.info("audit.worker: completed", { jobId: job.id }));
+  auditWorker.on("active", (job) => logger.debug("audit.worker: started", { jobId: job.id, eventType: job.data?.eventType }));
+  auditWorker.on("completed", (job) => logger.debug("audit.worker: completed", { jobId: job.id }));
   auditWorker.on("failed", (job, error) => logger.error("audit.worker: failed", { jobId: job?.id, message: error?.message }));
   auditWorker.on("error", (error) => logger.error(`audit.worker: error ${error.message}`));
 

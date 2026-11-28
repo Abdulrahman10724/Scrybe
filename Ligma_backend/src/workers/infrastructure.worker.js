@@ -17,7 +17,7 @@ const createInfrastructureWorker = () => {
       async (job) => {
         const processedAt = new Date().toISOString();
 
-        logger.info(`✅ BullMQ demo job processed (${job.name})`, {
+        logger.debug(`✅ BullMQ demo job processed (${job.name})`, {
           jobId: job.id,
           queue: job.queueName,
         });
