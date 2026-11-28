@@ -10,12 +10,17 @@ import {
 import { emitWorkspaceEvent } from "../socket/socket.service.js";
 import { appendEvent, EVENT_TYPES } from "./event-log.service.js";
 import logger from "../utils/logger.util.js";
+import { parsePaging, toPage } from "../utils/pagination.util.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess } from "./member.service.js";
 
-const listTasks = async (workspaceId, userId) => {
+const TASK_PAGE = { defaultLimit: 200, maxLimit: 500 };
+
+const listTasks = async (workspaceId, userId, query = {}) => {
   await assertWorkspaceAccess(workspaceId, userId);
-  const tasks = await findTasksByWorkspace(workspaceId);
-  return tasks.map(sanitizeTask);
+  const paging = parsePaging(query, TASK_PAGE);
+  const rows = await findTasksByWorkspace(workspaceId, { limit: paging.limit + 1, offset: paging.offset });
+  const { items, pagination } = toPage(rows, paging);
+  return { tasks: items.map(sanitizeTask), pagination };
 };
 
 const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null) => {

@@ -10,9 +10,12 @@ import { findMembersByWorkspace, findMembershipsForUser } from "../models/worksp
 import { purgeWorkspaceData } from "./workspace-purge.service.js";
 import { notifyWorkspaceDeleted } from "../socket/socket.service.js";
 import logger from "../utils/logger.util.js";
+import { parsePaging, toPage } from "../utils/pagination.util.js";
 import { seedChannelsForWorkspace } from "./channel.service.js";
 
-const listUserWorkspaces = async (ownerId, { includeHidden = false } = {}) => {
+const WORKSPACE_PAGE = { defaultLimit: 100, maxLimit: 200 };
+
+const listUserWorkspaces = async (ownerId, { includeHidden = false, query = null } = {}) => {
 
   const [ownedWorkspaces, memberships] = await Promise.all([
     findWorkspacesByOwner(ownerId),
@@ -44,11 +47,16 @@ const listUserWorkspaces = async (ownerId, { includeHidden = false } = {}) => {
    const all = Array.from(workspacesById.values());
   const visible = includeHidden ? all : all.filter((workspace) => !workspace.hidden);
 
-  return visible.sort((left, right) => {
+  const sorted = visible.sort((left, right) => {
     const leftDate = new Date(left.updatedAt || left.createdAt || 0).getTime();
     const rightDate = new Date(right.updatedAt || right.createdAt || 0).getTime();
-    return rightDate - leftDate;
+    return rightDate - leftDate || String(left.id).localeCompare(String(right.id));
   });
+
+  // Internal callers (hidden list) get everything; the REST list is paged.
+  if (!query) return sorted;
+  const paging = parsePaging(query, WORKSPACE_PAGE);
+  return toPage(sorted.slice(paging.offset, paging.offset + paging.limit + 1), paging);
 };
 const getWorkspace = async (workspaceId, ownerId) => {
   const workspace = await findWorkspaceById(workspaceId);

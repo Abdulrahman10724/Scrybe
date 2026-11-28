@@ -1,9 +1,13 @@
-import apiClient from "./api.service";
+import apiClient, { fetchAllPages } from "./api.service";
 
 const base = (wid) => `/workspaces/${wid}/tasks`;
 
 const taskService = {
-  list: (wid) => apiClient.get(base(wid)),
+  list: (wid) =>
+    fetchAllPages(
+      ({ offset }) => apiClient.get(base(wid), { params: { limit: 500, offset } }),
+      (first, next) => first.data.push(...(next.data || [])),
+    ),
   create: (wid, data) => apiClient.post(base(wid), data),
   update: (wid, tid, data) => apiClient.put(`${base(wid)}/${tid}`, data),
   patchStatus: (wid, tid, status) =>

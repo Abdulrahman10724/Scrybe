@@ -70,11 +70,33 @@ const updateTask = async (taskId, workspaceId, updateFields) => {
 const deleteTask = async (taskId, workspaceId) =>
   getTasksCollection().deleteOne({ _id: new ObjectId(taskId), workspaceId: new ObjectId(workspaceId) });
 
-const findTasksByWorkspace = async (workspaceId) =>
-  getTasksCollection()
-    .find({ workspaceId: new ObjectId(workspaceId) })
-    .sort({ order: 1, priority: -1, createdAt: 1 })
-    .toArray();
+const TASK_LIST_PROJECTION = {
+  workspaceId: 1,
+  nodeId: 1,
+  parentTaskId: 1,
+  title: 1,
+  description: 1,
+  type: 1,
+  status: 1,
+  assigneeId: 1,
+  dueDate: 1,
+  priority: 1,
+  order: 1,
+  metadata: 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+// Board order; _id makes the order total so pages never overlap or skip.
+// Served by { workspaceId, order, priority, createdAt, _id }.
+const findTasksByWorkspace = async (workspaceId, { limit = 0, offset = 0 } = {}) => {
+  const cursor = getTasksCollection()
+    .find({ workspaceId: new ObjectId(workspaceId) }, { projection: TASK_LIST_PROJECTION })
+    .sort({ order: 1, priority: -1, createdAt: 1, _id: 1 });
+  if (offset) cursor.skip(offset);
+  if (limit) cursor.limit(limit);
+  return cursor.toArray();
+};
 
 const findTaskByNodeId = async (workspaceId, nodeId) =>
   getTasksCollection().findOne({ workspaceId: new ObjectId(workspaceId), nodeId: new ObjectId(nodeId) });

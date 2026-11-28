@@ -41,12 +41,18 @@ const sanitizeWorkspace = (workspace) => {
 
 const findWorkspaceById = async (workspaceId) => getWorkspacesCollection().findOne({ _id: new ObjectId(workspaceId) });
 
+// Only what the dashboard shows.
+const WORKSPACE_LIST_PROJECTION = { title: 1, description: 1, ownerId: 1, hidden: 1, createdAt: 1, updatedAt: 1 };
+
 const findWorkspacesByOwner = async (ownerId) =>
-  getWorkspacesCollection().find({ ownerId: new ObjectId(ownerId) }).sort({ createdAt: -1 }).toArray();
+  getWorkspacesCollection()
+    .find({ ownerId: new ObjectId(ownerId) }, { projection: WORKSPACE_LIST_PROJECTION })
+    .sort({ createdAt: -1 })
+    .toArray();
 
 const findWorkspacesByIds = async (ids) =>
   getWorkspacesCollection()
-    .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } })
+    .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: WORKSPACE_LIST_PROJECTION })
     .toArray();
 
 const createWorkspace = async ({ title, description, ownerId }) => {

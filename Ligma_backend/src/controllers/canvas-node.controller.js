@@ -12,8 +12,8 @@ import { sendSuccess } from "../utils/api-response.util.js";
 
 const listNodesHandler = async (req, res, next) => {
   try {
-    const nodes = await listCanvasNodes(req.params.workspaceId, req.user.id);
-    return sendSuccess(res, 200, "Canvas nodes retrieved successfully", { nodes });
+    const { nodes, truncated, limit } = await listCanvasNodes(req.params.workspaceId, req.user.id);
+    return sendSuccess(res, 200, "Canvas nodes retrieved successfully", { nodes, truncated, limit });
   } catch (error) {
     return next(error);
   }

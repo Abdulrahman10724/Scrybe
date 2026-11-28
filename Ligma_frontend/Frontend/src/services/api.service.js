@@ -121,4 +121,21 @@ apiClient.interceptors.response.use(
   }
 );
 
+// List endpoints are paged (?limit=&offset=, with a server-side maximum).
+// Loads every page and merges them into the first response, so callers keep
+// the shape they had before pagination. `merge(first, next)` appends.
+export const fetchAllPages = async (fetchPage, merge, { maxPages = 50 } = {}) => {
+  let offset = 0;
+  let first = null;
+  for (let page = 0; page < maxPages; page += 1) {
+    const response = await fetchPage({ offset });
+    if (first) merge(first, response);
+    else first = response;
+    const pagination = response?.pagination;
+    if (!pagination?.hasMore) break;
+    offset = pagination.nextOffset;
+  }
+  return first;
+};
+
 export default apiClient;

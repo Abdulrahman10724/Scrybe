@@ -10,8 +10,8 @@ import { findNodeById, sanitizeCanvasNode } from "../models/canvas-node.model.js
 import { findTaskById, sanitizeTask } from "../models/task.model.js";
 const listMembersHandler = async (req, res, next) => {
   try {
-    const members = await listWorkspaceMembers(req.params.workspaceId, req.user.id);
-    return sendSuccess(res, 200, "Members retrieved successfully", { members });
+    const { members, pagination } = await listWorkspaceMembers(req.params.workspaceId, req.user.id, req.query);
+    return sendSuccess(res, 200, "Members retrieved successfully", { members }, { pagination });
   } catch (error) {
     return next(error);
   }

@@ -29,6 +29,15 @@ const ensureCanvasNodeIndexes = async () => {
   await canvasNodeIndexesPromise;
 };
 
+// List payload: no AI bookkeeping defaults for fields the client never reads.
+const sanitizeCanvasNodeForList = (node) => {
+  const sanitized = sanitizeCanvasNode(node);
+  for (const key of ["aiClassifiedAt", "aiClassificationJobId", "aiClassificationTitle", "aiClassificationDescription", "aiReferences", "aiEmails"]) {
+    delete sanitized[key];
+  }
+  return sanitized;
+};
+
 const sanitizeCanvasNode = (node) => {
   if (!node) return null;
 
@@ -54,11 +63,32 @@ const sanitizeCanvasNode = (node) => {
   };
 };
 
-const findNodesByWorkspace = async (workspaceId) =>
-  getCanvasNodesCollection()
-    .find({ workspaceId: new ObjectId(workspaceId) })
-    .sort({ createdAt: 1 })
-    .toArray();
+// Fields the canvas renders. The AI bookkeeping fields (classification job
+// id, extracted title/description/references/emails) are server-side only.
+const NODE_LIST_PROJECTION = {
+  workspaceId: 1,
+  createdById: 1,
+  type: 1,
+  x: 1,
+  y: 1,
+  data: 1,
+  locked: 1,
+  lockedBy: 1,
+  lockedAt: 1,
+  allowedUserIds: 1,
+  parentNodeId: 1,
+  aiClassification: 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+const findNodesByWorkspace = async (workspaceId, { limit = 0 } = {}) => {
+  const cursor = getCanvasNodesCollection()
+    .find({ workspaceId: new ObjectId(workspaceId) }, { projection: NODE_LIST_PROJECTION })
+    .sort({ createdAt: 1 });
+  if (limit) cursor.limit(limit);
+  return cursor.toArray();
+};
 
 const findNodeById = async (nodeId) =>
   getCanvasNodesCollection().findOne({ _id: new ObjectId(nodeId) });
@@ -121,6 +151,7 @@ export {
   DEFAULT_ALLOWED_USER_IDS,
   ensureCanvasNodeIndexes,
   sanitizeCanvasNode,
+  sanitizeCanvasNodeForList,
   findNodesByWorkspace,
   findNodeById,
   findNodeAccessInfo,
@@ -135,6 +166,7 @@ export default {
   DEFAULT_ALLOWED_USER_IDS,
   ensureCanvasNodeIndexes,
   sanitizeCanvasNode,
+  sanitizeCanvasNodeForList,
   findNodesByWorkspace,
   findNodeById,
   findNodeAccessInfo,

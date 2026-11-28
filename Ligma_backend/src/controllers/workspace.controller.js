@@ -10,8 +10,8 @@ import { sendSuccess } from "../utils/api-response.util.js";
 
 const listWorkspaces = async (req, res, next) => {
   try {
-    const workspaces = await listUserWorkspaces(req.user.id);
-    return sendSuccess(res, 200, "Workspaces retrieved successfully", { workspaces });
+    const { items, pagination } = await listUserWorkspaces(req.user.id, { query: req.query });
+    return sendSuccess(res, 200, "Workspaces retrieved successfully", { workspaces: items }, { pagination });
   } catch (error) {
     return next(error);
   }

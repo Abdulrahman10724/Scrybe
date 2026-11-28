@@ -6,6 +6,7 @@ import {
   findNodeById,
   findNodesByWorkspace,
   sanitizeCanvasNode,
+  sanitizeCanvasNodeForList,
   updateNode,
 } from "../models/canvas-node.model.js";
 import {
@@ -84,11 +85,20 @@ const buildNodeUpdateEvent = (beforeNode, afterNode, payload) => {
   };
 };
 
+// Hard cap for one canvas load. A canvas is loaded in full (it is drawn in
+// full), but never more than this; `truncated` tells the client it hit it.
+const CANVAS_NODE_LIMIT = 5000;
+
 const listCanvasNodes = async (workspaceId, userId) => {
   await assertWorkspaceAccess(workspaceId, userId);
 
-  const nodes = await findNodesByWorkspace(workspaceId);
-  return nodes.map(sanitizeCanvasNode);
+  const rows = await findNodesByWorkspace(workspaceId, { limit: CANVAS_NODE_LIMIT + 1 });
+  const truncated = rows.length > CANVAS_NODE_LIMIT;
+  return {
+    nodes: (truncated ? rows.slice(0, CANVAS_NODE_LIMIT) : rows).map(sanitizeCanvasNodeForList),
+    truncated,
+    limit: CANVAS_NODE_LIMIT,
+  };
 };
 
 const assertNodeAccess = async (workspaceId, userId, nodeId) => {
@@ -397,6 +407,7 @@ const updateCanvasNodePermissions = async (
 };
 
 export {
+  CANVAS_NODE_LIMIT,
   VALID_NODE_TYPES,
   listCanvasNodes,
   createCanvasNode,
