@@ -140,7 +140,7 @@ const deleteUserWorkspace = async (workspaceId, ownerId, confirmTitle) => {
   }
 
   logger.info("workspace deleted", { workspaceId, counts });
-  notifyWorkspaceDeleted(workspaceId, memberUserIds, ownerId);
+  await notifyWorkspaceDeleted(workspaceId, memberUserIds, ownerId);
 
   return { success: true };
 };

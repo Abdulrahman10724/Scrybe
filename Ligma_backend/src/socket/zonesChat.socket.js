@@ -89,8 +89,9 @@ const registerChatHandlers = (io, socket) => {
   socket.on("chat:typing", async ({ workspaceId, channelId } = {}, ack) => {
     try {
       if (!workspaceId || !channelId) return;
+      // Room membership is revoked on removal on every instance, so it is
+      // the access check here (no MongoDB query per keystroke).
       if (!inWorkspaceRoom(socket, workspaceId)) return;
-      await assertWorkspaceAccess(workspaceId, socket.user.id);
       if (!typingState.has(workspaceId)) typingState.set(workspaceId, new Map());
       const wsMap = typingState.get(workspaceId);
       if (!wsMap.has(channelId)) wsMap.set(channelId, new Map());

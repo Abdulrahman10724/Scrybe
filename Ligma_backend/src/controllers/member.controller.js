@@ -30,7 +30,7 @@ const changeMemberRoleHandler = async (req, res, next) => {
     // Push the new role to every live session of that user so their UI
     // (useWorkspaceRole) updates without a reload. Server-side checks read
     // the role from the database on every mutating event.
-    notifyRoleChanged(workspaceId, userId, member.role);
+    await notifyRoleChanged(workspaceId, userId, member.role);
 
     return sendSuccess(res, 200, "Member role updated successfully", { member });
   } catch (error) {

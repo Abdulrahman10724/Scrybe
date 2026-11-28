@@ -62,6 +62,15 @@ const findNodesByWorkspace = async (workspaceId) =>
 
 const findNodeById = async (nodeId) =>
   getCanvasNodesCollection().findOne({ _id: new ObjectId(nodeId) });
+
+// Only what the realtime permission check needs (socket/access-cache.js).
+const findNodeAccessInfo = async (nodeId) =>
+  ObjectId.isValid(nodeId)
+    ? getCanvasNodesCollection().findOne(
+        { _id: new ObjectId(nodeId) },
+        { projection: { workspaceId: 1, type: 1, locked: 1, allowedUserIds: 1, createdById: 1 } },
+      )
+    : null;
 const createNode = async ({ workspaceId, createdById, type, x, y, data, parentNodeId = null }) => {
   const now = new Date();
   const nodeDocument = {
@@ -114,6 +123,7 @@ export {
   sanitizeCanvasNode,
   findNodesByWorkspace,
   findNodeById,
+  findNodeAccessInfo,
   createNode,
   updateNode,
   deleteNode,
@@ -127,6 +137,7 @@ export default {
   sanitizeCanvasNode,
   findNodesByWorkspace,
   findNodeById,
+  findNodeAccessInfo,
   createNode,
   updateNode,
   deleteNode,

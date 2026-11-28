@@ -7,7 +7,7 @@ import {
   updateCanvasNodePermissions,
   updateCanvasNode,
 } from "../services/canvas-node.service.js";
-import { emitWorkspaceEvent } from "../socket/socket.service.js";
+import { emitWorkspaceEvent, syncAccessChange } from "../socket/socket.service.js";
 import { sendSuccess } from "../utils/api-response.util.js";
 
 const listNodesHandler = async (req, res, next) => {
@@ -59,6 +59,7 @@ const updateNodeHandler = async (req, res, next) => {
 const deleteNodeHandler = async (req, res, next) => {
   try {
     await deleteCanvasNode(req.params.workspaceId, req.user.id, req.params.nodeId);
+    await syncAccessChange({ type: "node", workspaceId: req.params.workspaceId, nodeId: req.params.nodeId });
 
     emitWorkspaceEvent(req.params.workspaceId, "canvas:node-deleted", {
       workspaceId: req.params.workspaceId,
@@ -75,6 +76,7 @@ const deleteNodeHandler = async (req, res, next) => {
 const lockNodeHandler = async (req, res, next) => {
   try {
     const node = await lockCanvasNode(req.params.workspaceId, req.user.id, req.params.nodeId);
+    await syncAccessChange({ type: "node", workspaceId: req.params.workspaceId, nodeId: req.params.nodeId });
 
     emitWorkspaceEvent(req.params.workspaceId, "canvas:node-locked", {
       workspaceId: req.params.workspaceId,
@@ -91,6 +93,7 @@ const lockNodeHandler = async (req, res, next) => {
 const unlockNodeHandler = async (req, res, next) => {
   try {
     const node = await unlockCanvasNode(req.params.workspaceId, req.user.id, req.params.nodeId);
+    await syncAccessChange({ type: "node", workspaceId: req.params.workspaceId, nodeId: req.params.nodeId });
 
     emitWorkspaceEvent(req.params.workspaceId, "canvas:node-unlocked", {
       workspaceId: req.params.workspaceId,
@@ -112,6 +115,7 @@ const updateNodePermissionsHandler = async (req, res, next) => {
       req.params.nodeId,
       req.body.allowedUserIds
     );
+    await syncAccessChange({ type: "node", workspaceId: req.params.workspaceId, nodeId: req.params.nodeId });
 
     emitWorkspaceEvent(req.params.workspaceId, "canvas:node-permissions-updated", {
       workspaceId: req.params.workspaceId,

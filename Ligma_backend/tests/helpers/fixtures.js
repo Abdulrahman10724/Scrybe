@@ -55,9 +55,9 @@ export const addMember = async (db, workspaceId, userId, role = "Contributor") =
   });
 };
 
-export const connectSocket = (token) =>
+export const connectSocket = (token, baseUrl = getBaseUrl()) =>
   new Promise((resolve, reject) => {
-    const socket = ioClient(getBaseUrl(), {
+    const socket = ioClient(baseUrl, {
       auth: { token },
       transports: ["websocket"],
       reconnection: false,

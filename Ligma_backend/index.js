@@ -6,7 +6,7 @@ import config from "./src/config/env.config.js";
 import connectDB, { closeDB } from "./src/config/db.config.js";
 import { createApp } from "./src/app.js";
 import { ensureAllIndexes } from "./src/models/indexes.js";
-import { initSocket } from "./src/socket/socket.service.js";
+import { closeSocket, initSocket } from "./src/socket/socket.service.js";
 import logger from "./src/utils/logger.util.js";
 import { enqueueInfrastructureCheckJob } from "./src/queues/infrastructure.queue.js";
 
@@ -99,6 +99,7 @@ const shutdown = async (signal) => {
   await new Promise((resolve) => server.close(resolve));
 
   await Promise.allSettled([
+    closeSocket(),
     closeBullMQInfrastructure(),
     closeDB(),
   ]);
