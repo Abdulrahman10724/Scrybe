@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Lock, Unlock, Shield, Eye, Edit3 } from "lucide-react";
+import { useSectionActive } from "./section-activity";
 
 const ROLES = [
   {
@@ -33,12 +34,13 @@ const LOCK_STATES = [
 
 export default function RBACSection() {
   const prefersReducedMotion = useReducedMotion();
+  const active = useSectionActive();
   const [lockState, setLockState] = useState(0);
   const [activeRole, setActiveRole] = useState("lead");
 
   /* Toggle lock every 3s */
   useEffect(() => {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || !active) return;
     const t = setInterval(() => {
       setLockState((s) => (s + 1) % LOCK_STATES.length);
       setActiveRole((r) =>
@@ -46,7 +48,7 @@ export default function RBACSection() {
       );
     }, 3000);
     return () => clearInterval(t);
-  }, [prefersReducedMotion]);
+  }, [prefersReducedMotion, active]);
 
   const current = LOCK_STATES[lockState];
 

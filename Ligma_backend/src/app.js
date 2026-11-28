@@ -72,6 +72,9 @@ const createApp = ({ isBackgroundJobsEnabled = () => false } = {}) => {
   // Public health checks: status only, no environment or internals.
   app.get("/", (req, res) => res.json({ status: "ok" }));
   app.get("/health", (req, res) => res.json({ success: true, status: "healthy" }));
+  // Same, under /api/v1 so the frontend can reach it through the Vercel
+  // rewrite (used to wake a sleeping Render instance early).
+  app.get("/api/v1/health", (req, res) => res.json({ success: true, status: "healthy" }));
 
   // Internal diagnostics (X-Health-Token).
   app.get("/health/queues", requireHealthToken, (req, res) => {

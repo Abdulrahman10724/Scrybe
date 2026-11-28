@@ -123,7 +123,17 @@ export default function CursorTrail() {
       push(mouse.x, mouse.y);
     };
 
+    // Hidden tab: drop the trail and stop the loop.
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") return;
+      points = [];
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+      ctx.clearRect(0, 0, size.w, size.h);
+    };
+
     resize();
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     // capture:true => kisi element ke stopPropagation se bhi events miss nahi honge
@@ -137,6 +147,7 @@ export default function CursorTrail() {
       document.removeEventListener("touchstart", onTouchStart, { capture: true });
       document.removeEventListener("touchmove", onTouchMove, { capture: true });
       window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onVisibility);
       if (raf) cancelAnimationFrame(raf);
     };
   }, [reduce]);

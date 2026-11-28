@@ -101,12 +101,16 @@ function ScrollTrailInner() {
         <Tick key={t} at={t} progress={progress} />
       ))}
 
+      {/* Head + tail ride a full-height layer moved with translateY (a
+          percentage of its own height = the track height), so scrolling
+          animates a transform instead of `top` (no layout per frame). */}
+      <motion.div style={{ position: "absolute", inset: 0, y: headTop, pointerEvents: "none" }}>
       {/* comet tail — head ke peeche glowing line */}
       <motion.div
         style={{
           position: "absolute",
           left: "50%",
-          top: headTop,
+          top: 0,
           width: 5,
           height: 90,
           marginLeft: -2.5,
@@ -121,7 +125,7 @@ function ScrollTrailInner() {
       />
 
       {/* moving head node */}
-      <motion.div style={{ position: "absolute", left: "50%", top: headTop }}>
+      <div style={{ position: "absolute", left: "50%", top: 0 }}>
         <span
           style={{
             position: "absolute",
@@ -147,6 +151,7 @@ function ScrollTrailInner() {
             boxShadow: "0 0 14px rgba(79,70,229,0.7)",
           }}
         />
+      </div>
       </motion.div>
 
       <style>{`
