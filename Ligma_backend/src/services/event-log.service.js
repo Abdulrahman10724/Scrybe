@@ -2,12 +2,13 @@ import { ObjectId } from "mongodb";
 import { z } from "zod";
 
 import { findNodeById } from "../models/canvas-node.model.js";
-import { ensureEventLogIndexes, insertEventLog, sanitizeEventLog, VALID_EVENT_TYPES } from "../models/event-log.model.js";
+import { insertEventLog, sanitizeEventLog, VALID_EVENT_TYPES } from "../models/event-log.model.js";
 import { findTaskById } from "../models/task.model.js";
 import { findUserById } from "../models/user.model.js";
 import { findWorkspaceById } from "../models/workspace.model.js";
 import { EVENT_TYPES } from "../utils/event-types.util.js";
 import logger from "../utils/logger.util.js";
+import { enqueueReplaySnapshotJob } from "../queues/replay-snapshot.queue.js";
 
 const optionalId = z.string().regex(/^[a-f0-9]{24}$/i).nullable().optional();
 
@@ -55,7 +56,6 @@ const assertWorkspaceUserAndTargets = async ({ workspaceId, userId, nodeId, task
 };
 
 const appendEvent = async (input) => {
-  await ensureEventLogIndexes();
 
   const parsed = appendEventSchema.parse(input);
   await assertWorkspaceUserAndTargets(parsed);
@@ -72,7 +72,10 @@ const appendEvent = async (input) => {
 
   try {
     const event = await insertEventLog(eventDocument);
-    logger.info(`event-log.service: created ${parsed.eventType} workspace=${parsed.workspaceId}`);
+    logger.debug(`event-log.service: created ${parsed.eventType} workspace=${parsed.workspaceId}`);
+    enqueueReplaySnapshotJob(parsed.workspaceId).catch(() => {
+      // Redis unavailable: replay still works, seeking just replays more events.
+    });
     return sanitizeEventLog(event);
   } catch (error) {
     logger.error(`event-log.service: failed to create ${parsed.eventType}: ${error.message}`);

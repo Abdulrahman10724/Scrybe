@@ -41,6 +41,11 @@ const ensureSocket = () => {
 
   socketInstance = io(socketUrl, {
     auth: { token },
+    // WebSocket first (one long-lived connection, works across instances
+    // without sticky sessions); HTTP long-polling stays as the fallback.
+    // With polling and several backend instances, the load balancer needs
+    // sticky sessions (see README "Performance & scaling").
+    transports: ["websocket", "polling"],
     autoConnect: true,
     reconnection: true,
     reconnectionAttempts: Infinity,
@@ -134,6 +139,15 @@ return () => {
     }
   };
 
+  // Emit and wait for the server's ack. Resolves null when disconnected or
+  // when no ack arrives within timeoutMs.
+  const emitWithAck = (event, data, timeoutMs = 1500) =>
+    new Promise((resolve) => {
+      const socket = socketRef.current;
+      if (!socket?.connected) return resolve(null);
+      socket.timeout(timeoutMs).emit(event, data, (error, response) => resolve(error ? null : response));
+    });
+
   const on = (event, callback) => {
     socketRef.current?.on(event, callback);
   };
@@ -146,6 +160,7 @@ return () => {
     () => ({
       socket: socketRef.current,
       emit,
+      emitWithAck,
       on,
       off,
       status,

@@ -1,4 +1,4 @@
-const sendSuccess = (res, statusCode, message, data = null) => {
+const sendSuccess = (res, statusCode, message, data = null, extra = null) => {
   const payload = {
     success: true,
     message,
@@ -7,6 +7,9 @@ const sendSuccess = (res, statusCode, message, data = null) => {
   if (data !== null && data !== undefined) {
     payload.data = data;
   }
+
+  // Top-level extras such as { pagination } (data keeps its existing shape).
+  if (extra) Object.assign(payload, extra);
 
   return res.status(statusCode).json(payload);
 };

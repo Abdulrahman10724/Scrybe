@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { X, MessageSquare } from "lucide-react";
 import useWorkspaceChat from "@/hooks/useWorkspaceChat";
@@ -24,6 +24,16 @@ import { EmptyChatState, MessageListSkeleton } from "@/components/chat/ChatState
  *   currentUser   auth user object
  */
 export default function CanvasChatDrawer({ workspaceId, open, onClose, currentUser }) {
+  // The chat (channels, 100 messages, socket listeners) loads the first time
+  // the drawer is opened, not on every canvas visit; it then stays mounted
+  // so closing and reopening does not reload it.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  if (!opened) return null;
+  return <CanvasChatPanel workspaceId={workspaceId} open={open} onClose={onClose} currentUser={currentUser} />;
+}
+
+function CanvasChatPanel({ workspaceId, open, onClose, currentUser }) {
   const { canEditWorkspace } = useWorkspaceRole();
   const members = useSelector((state) => state.members.list);
 

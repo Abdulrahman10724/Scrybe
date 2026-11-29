@@ -1,0 +1,25 @@
+{
+  "clients": 20,
+  "hz": 30,
+  "seconds": 30,
+  "eventsEmittedPerSecond": 1123,
+  "backlogDrainSeconds": 66.4,
+  "dragLatencyMs": {
+    "p50": 64675.5,
+    "p95": 66111.3,
+    "p99": 66310.5
+  },
+  "cursorLatencyMs": {
+    "p50": 148.8,
+    "p95": 593.4,
+    "p99": 1250.6
+  },
+  "dragDeliveredPercent": 100,
+  "cursorDeliveredPercent": 100,
+  "serverCpuPercent": 103,
+  "serverRssMb": 887,
+  "mongoCommandsPerSecond": 2114.3,
+  "mongoCommandsByType": {
+    "find": 63431
+  }
+}

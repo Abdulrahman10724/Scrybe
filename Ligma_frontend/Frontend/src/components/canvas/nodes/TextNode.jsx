@@ -68,6 +68,7 @@ function TextNode({
           strokeWidth={2}
           fill="rgba(99, 102, 241, 0.05)"
           dash={[4, 3]}
+          perfectDrawEnabled={false}
         />
       )}
       {!isEditing && (

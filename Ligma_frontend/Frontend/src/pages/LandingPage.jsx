@@ -1,16 +1,21 @@
-import { useEffect } from "react";
+import { lazy, useEffect } from "react";
 import LandingNav from "../components/landing/LandingNav";
 import HeroSection from "../components/landing/HeroSection";
-import PresenceStrip from "../components/landing/PresenceStrip";
-import HowItWorksSection from "../components/landing/HowItWorksSection";
-import FeatureGrid from "../components/landing/FeatureGrid";
-import TimeTravelSection from "../components/landing/TimeTravelSection";
-import RBACSection from "../components/landing/RBACSection";
-import StatsSection from "../components/landing/StatsSection";
-import FinalCTASection from "../components/landing/FinalCTASection";
-import LandingFooter from "../components/landing/LandingFooter";
 import ScrollTrail from "../components/landing/ScrollTrail";
-import CursorTrail from "../components/landing/CursorTrail"; // new
+import CursorTrail from "../components/landing/CursorTrail";
+import DeferredSection from "../components/landing/DeferredSection";
+import { warmUpBackend } from "../lib/warmup";
+
+// Below the fold: separate chunks, mounted when scrolled near.
+const PresenceStrip = lazy(() => import("../components/landing/PresenceStrip"));
+const HowItWorksSection = lazy(() => import("../components/landing/HowItWorksSection"));
+const FeatureGrid = lazy(() => import("../components/landing/FeatureGrid"));
+const TimeTravelSection = lazy(() => import("../components/landing/TimeTravelSection"));
+const RBACSection = lazy(() => import("../components/landing/RBACSection"));
+const StatsSection = lazy(() => import("../components/landing/StatsSection"));
+const FinalCTASection = lazy(() => import("../components/landing/FinalCTASection"));
+const LandingFooter = lazy(() => import("../components/landing/LandingFooter"));
+
 export default function LandingPage() {
   // Set page title & meta
   useEffect(() => {
@@ -26,6 +31,11 @@ export default function LandingPage() {
       "Scrybe turns your team's brainstorming sessions into structured tasks automatically. Infinite canvas + real-time multiplayer + AI intent classification = zero manual Jira tickets.";
   }, []);
 
+  // Render's free tier sleeps; start waking the API while the visitor reads.
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
+
   return (
     <div
       style={{
@@ -36,20 +46,36 @@ export default function LandingPage() {
         overflowX: "hidden",
       }}
     >
-       <ScrollTrail />
-       <CursorTrail />
+      <ScrollTrail />
+      <CursorTrail />
       <LandingNav />
       <main>
         <HeroSection />
-        <PresenceStrip />
-        <HowItWorksSection />
-        <FeatureGrid />
-        <TimeTravelSection />
-        <RBACSection />
-        <StatsSection />
-        <FinalCTASection />
+        <DeferredSection estimatedHeight={200}>
+          <PresenceStrip />
+        </DeferredSection>
+        <DeferredSection estimatedHeight={1100}>
+          <HowItWorksSection />
+        </DeferredSection>
+        <DeferredSection estimatedHeight={1000}>
+          <FeatureGrid />
+        </DeferredSection>
+        <DeferredSection estimatedHeight={900}>
+          <TimeTravelSection />
+        </DeferredSection>
+        <DeferredSection estimatedHeight={800}>
+          <RBACSection />
+        </DeferredSection>
+        <DeferredSection estimatedHeight={420}>
+          <StatsSection />
+        </DeferredSection>
+        <DeferredSection estimatedHeight={520}>
+          <FinalCTASection />
+        </DeferredSection>
       </main>
-      <LandingFooter />
+      <DeferredSection estimatedHeight={80}>
+        <LandingFooter />
+      </DeferredSection>
     </div>
   );
 }

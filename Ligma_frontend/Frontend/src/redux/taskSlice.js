@@ -6,9 +6,9 @@ import taskService from "../services/task.service";
 
 export const fetchTasks = createAsyncThunk(
   "tasks/fetch",
-  async (workspaceId, { rejectWithValue }) => {
+  async (workspaceId, { rejectWithValue, signal }) => {
     try {
-      const res = await taskService.list(workspaceId);
+      const res = await taskService.list(workspaceId, { signal });
       // response: { success, message, data: [...tasks] }
       return Array.isArray(res?.data) ? res.data : [];
     } catch (err) {
@@ -124,7 +124,8 @@ const taskSlice = createSlice({
         state.loading = false;
         state.list = payload;
       })
-      .addCase(fetchTasks.rejected, (state, { payload }) => {
+      .addCase(fetchTasks.rejected, (state, { payload, meta }) => {
+        if (meta.aborted) return; // left the page: no error toast
         state.loading = false;
         state.error = payload;
         toast.error(payload || "Failed to load tasks");

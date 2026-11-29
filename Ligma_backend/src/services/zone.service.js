@@ -1,5 +1,4 @@
 import {
-  ensureZoneIndexes,
   findZonesByWorkspace,
   findZoneById,
   createZone as createZoneModel,
@@ -8,12 +7,8 @@ import {
   sanitizeZone,
 } from "../models/zone.model.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess } from "./member.service.js";
-import { emitWorkspaceEvent } from "../socket/socket.service.js";
-import { invalidateZoneCache } from "./zone-presence.service.js";
+import { emitWorkspaceEvent, syncAccessChange } from "../socket/socket.service.js";
 
-const ensureIndexes = async () => {
-  await ensureZoneIndexes();
-};
 
 const HEX_COLOR = /^#([A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/;
 
@@ -33,14 +28,12 @@ const validateColor = (color) => {
 };
 
 const listZones = async (workspaceId, actorId) => {
-  await ensureIndexes();
   await assertWorkspaceAccess(workspaceId, actorId);
   const docs = await findZonesByWorkspace(workspaceId);
   return docs.map(sanitizeZone);
 };
 
 const createZone = async (workspaceId, actorId, data) => {
-  await ensureIndexes();
   await assertWorkspaceEditAccess(workspaceId, actorId);
   const name = String(data.name || "").trim();
   if (name.length < 1 || name.length > 80) {
@@ -48,7 +41,7 @@ const createZone = async (workspaceId, actorId, data) => {
     err.statusCode = 400;
     throw err;
   }
-  invalidateZoneCache(workspaceId);
+  await syncAccessChange({ type: "zones", workspaceId });
   const created = await createZoneModel({
     workspaceId,
     createdBy: actorId,
@@ -70,7 +63,6 @@ const createZone = async (workspaceId, actorId, data) => {
 };
 
 const updateZone = async (workspaceId, zoneId, actorId, data) => {
-  await ensureIndexes();
   await assertWorkspaceEditAccess(workspaceId, actorId);
   const existing = await findZoneById(zoneId);
   if (!existing || existing.workspaceId?.toString() !== workspaceId) {
@@ -100,7 +92,7 @@ const updateZone = async (workspaceId, zoneId, actorId, data) => {
   if (data.height !== undefined) fields.height = Number(data.height);
   if (data.collapsed !== undefined) fields.collapsed = Boolean(data.collapsed);   
 
-  invalidateZoneCache(workspaceId);
+  await syncAccessChange({ type: "zones", workspaceId });
   const updated = await updateZoneModel(zoneId, workspaceId, fields);
   const sanitized = sanitizeZone(updated);
   try {
@@ -112,7 +104,6 @@ const updateZone = async (workspaceId, zoneId, actorId, data) => {
 };
 
 const deleteZone = async (workspaceId, zoneId, actorId) => {
-  await ensureIndexes();
   await assertWorkspaceEditAccess(workspaceId, actorId);
   const existing = await findZoneById(zoneId);
   if (!existing || existing.workspaceId?.toString() !== workspaceId) {
@@ -120,7 +111,7 @@ const deleteZone = async (workspaceId, zoneId, actorId) => {
     err.statusCode = 404;
     throw err;
   }
-  invalidateZoneCache(workspaceId);
+  await syncAccessChange({ type: "zones", workspaceId });
   await deleteZoneModel(zoneId, workspaceId);
   try {
     emitWorkspaceEvent(workspaceId, "zone:deleted", { zoneId, workspaceId });
@@ -129,10 +120,10 @@ const deleteZone = async (workspaceId, zoneId, actorId) => {
   }
 };
 
-export { ensureIndexes, validateColor, listZones, createZone, updateZone, deleteZone };
+export { validateColor, listZones, createZone, updateZone, deleteZone };
 
 export default {
-  ensureIndexes,
+  
   validateColor,
   listZones,
   createZone,

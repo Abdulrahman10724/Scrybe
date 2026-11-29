@@ -1,0 +1,20 @@
+{
+  "name": "scrybe-perf",
+  "private": true,
+  "type": "module",
+  "description": "Repeatable performance measurements for Scrybe (see README.md).",
+  "scripts": {
+    "rest": "node rest-bench.mjs",
+    "socket": "node socket-bench.mjs",
+    "bundle": "node bundle-report.mjs",
+    "lighthouse": "node lighthouse.mjs",
+    "all": "node run-all.mjs"
+  },
+  "devDependencies": {
+    "autocannon": "^8.0.0",
+    "chrome-launcher": "^1.2.0",
+    "lighthouse": "^12.6.0",
+    "puppeteer-core": "^24.43.1",
+    "socket.io-client": "^4.8.3"
+  }
+}

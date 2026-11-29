@@ -5,12 +5,16 @@ const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal Server Error";
 
-  logger.error(`Error: ${message}`, {
-    statusCode,
-    path: req.originalUrl,
-    method: req.method,
-    stack: config.NODE_ENV === "development" ? err.stack : undefined,
-  });
+  // The request logger already writes one line per request (with the
+  // status), so client errors (4xx) only show up at debug level. Server
+  // errors are logged once, with the stack outside production.
+  if (statusCode >= 500) {
+    logger.error(`${req.method} ${req.originalUrl.split("?")[0]} failed: ${message}`, {
+      stack: config.NODE_ENV === "production" ? undefined : err.stack,
+    });
+  } else {
+    logger.debug(`${req.method} ${req.originalUrl.split("?")[0]} ${statusCode}: ${message}`);
+  }
 
   const response = {
     success: false,
@@ -26,6 +30,11 @@ const errorHandler = (err, req, res, next) => {
   // Add validation errors or details if any
   if (err.errors) {
     response.errors = err.errors;
+  }
+
+  // Structured details for the client (e.g. the current node on 409).
+  if (err.data && statusCode < 500) {
+    response.data = err.data;
   }
 
   // Include stack trace in development mode only

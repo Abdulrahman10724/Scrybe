@@ -569,11 +569,15 @@ refresh cookie behaves exactly as in production. Leave `VITE_API_URL` unset.
 
 ```bash
 cd Ligma_backend && npm test        # node:test + supertest + in-memory MongoDB
-cd Ligma_frontend/Frontend && npm run build
+cd Ligma_frontend/Frontend && npm test && npm run lint && npm run build   # Vitest unit tests
 ```
 
 The backend suite downloads a MongoDB binary on first run
-(`mongodb-memory-server`) and runs with `REDIS_ENABLED=false`.
+(`mongodb-memory-server`) and runs with `REDIS_ENABLED=false`. The tests
+that need Redis (cross-instance presence, edit locks, access-cache
+invalidation) use a real Redis on `TEST_REDIS_URL` (default
+`redis://127.0.0.1:6379`, database 15, flushed by the tests) and are skipped
+when none is reachable.
 
 > Never commit `.env` files or API keys to the repository.
 
@@ -725,6 +729,85 @@ can't forge. Check the result with `GET /api/v1/health/ip` (needs
 * `GET /` and `GET /health` are public and return only a status.
 * `GET /health/queues` and `GET /api/v1/health/ip` need the `X-Health-Token`
   header (`HEALTH_TOKEN`). They are disabled when `HEALTH_TOKEN` is empty.
+
+---
+
+# ✦ Performance & scaling
+
+Measured before/after numbers (bundle sizes, Lighthouse, REST latency,
+realtime relay, canvas FPS, API requests per page) are in
+[`perf/RESULTS.md`](perf/RESULTS.md); [`perf/README.md`](perf/README.md)
+explains how to rerun every measurement.
+
+### Running more than one backend instance
+
+* **Redis is required** for more than one instance: the Socket.IO Redis
+  adapter relays events between instances, and presence, typing indicators,
+  soft edit locks and the AI result cache live in Redis (keys prefixed with
+  `REDIS_KEY_PREFIX`). Presence entries expire `PRESENCE_TTL_MS` after the
+  last heartbeat, so users of a crashed instance disappear on their own.
+* Socket access checks are cached per connection and invalidated across
+  instances (role changes, node permissions, workspace deletion, zones), so
+  steady-state cursor/drag traffic costs no MongoDB queries.
+* **Sticky sessions.** The client connects with WebSocket first and only
+  falls back to HTTP long-polling. Long-polling sends several requests per
+  session, which must reach the same instance: behind a load balancer with
+  more than one instance, enable sticky sessions (session affinity), or the
+  polling fallback fails with "Session ID unknown". A single Render instance
+  needs nothing.
+
+### Separate worker process
+
+One process runs the API and the BullMQ workers by default. To scale them
+independently, run the API with `RUN_WORKERS=false` and the workers as
+their own service with `npm run worker` (same environment variables;
+`worker.js` sets `RUN_API=false`). `CLASSIFICATION_CONCURRENCY` sets the
+AI classification jobs per worker; edits to the same node are debounced
+(2 s) and deduplicated, and identical text is answered from a 7-day cache. A
+rate limit (429) or server error from the primary model is retried on
+`OPENROUTER_FALLBACK_MODEL`; if every model is rate limited, the queue
+pauses for the `Retry-After` time instead of retrying.
+
+### Database
+
+* All indexes are created at startup (`ensureAllIndexes`); the list, with
+  the query each one serves and its `explain()` plan, is in
+  [`Ligma_docs/database-indexes.md`](Ligma_docs/database-indexes.md).
+* Lists are paginated (`?limit&offset` for tasks, workspaces and members;
+  `?limit&cursor` for events). Canvas nodes are returned whole up to 5,000
+  per workspace (`truncated: true` beyond that).
+* Replay uses snapshots every `REPLAY_SNAPSHOT_EVERY` events, built in the
+  background. For workspaces created before this change, build them once:
+  `MONGODB_URI="<uri>" node tools/backfillReplaySnapshots.js` (only inserts
+  snapshots, safe to rerun).
+* Pool size, server-selection timeout and wire compression come from the
+  `MONGODB_*` variables in `.env.example`.
+
+### Frontend
+
+* Routes are lazy-loaded; vendor code is split into cached chunks
+  (`vite.config.js`). `ANALYZE=1 npm run build` writes `dist/stats.html`.
+* The canvas mounts only nodes near the viewport, re-renders a node only
+  when that node changes, and sends drag/resize/cursor updates at most
+  ~30 times a second per node; incoming updates are applied once per frame.
+
+### Deploying the performance update
+
+**Render (backend):** no variable is required; the new ones all have
+defaults (`Ligma_backend/.env.example`). Recommended:
+
+| Variable | Value |
+| --- | --- |
+| `REDIS_URL` | your Redis (already required for queues) |
+| `OPENROUTER_FALLBACK_MODEL` | a second model id, e.g. another `:free` model |
+| `MONGODB_MAX_POOL_SIZE` | `50` (lower it if many instances share a small Atlas tier) |
+
+After the first deploy, run the replay snapshot backfill above once. To run
+workers separately: add a Render **Background Worker** with the same
+environment, start command `npm run worker`, and set `RUN_WORKERS=false`
+on the web service.
+
+**Vercel (frontend):** nothing to change; redeploy.
 
 ---
 

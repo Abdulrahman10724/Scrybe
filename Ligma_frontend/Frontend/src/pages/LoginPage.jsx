@@ -7,6 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { BrandLockup } from "../components/ui/BrandMark";
 import { loginUser } from "../redux/authSlice";
 import { Eye, EyeOff } from "lucide-react";
+import { warmUpBackend } from "../lib/warmup";
+import { useSlowFlag } from "../hooks/useSlowFlag";
 const schema = z.object({
   email: z.string().trim().email("Please enter a valid email address"),
 password: z.string().min(1, "Password is required").transform((v) => v), // no auto-trim, keep as typed
@@ -23,6 +25,11 @@ export default function LoginPage() {
   const { loading, isAuthenticated, error, user } = useSelector(
     (state) => state.auth,
   );
+  // Render can be asleep: ping it on page load, explain a slow sign-in.
+  const slowServer = useSlowFlag(loading, 3000);
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   const {
     register,
@@ -263,6 +270,11 @@ export default function LoginPage() {
               {loading ? "Signing in…" : "Sign in"}
             </button>
           </form>
+          {slowServer && (
+            <p role="status" className="mt-3 text-xs text-center text-[color:var(--foreground-muted)]">
+              Waking up the server… the first request after a quiet period can take up to a minute.
+            </p>
+          )}
 
           <p className="mt-6 text-xs text-center text-[color:var(--foreground-muted)]">
             No account?{" "}

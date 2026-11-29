@@ -5,8 +5,9 @@ import { createTaskSchema, updateTaskSchema, statusSchema } from "../validation/
 const listTasks = async (req, res) => {
   try {
     const { workspaceId } = req.params;
-const tasks = await taskService.listTasks(workspaceId, req.user.id);
-    return sendSuccess(res, 200, "Tasks fetched", tasks);
+    const { tasks, pagination } = await taskService.listTasks(workspaceId, req.user.id, req.query);
+    // data stays an array (existing clients); paging info is top-level.
+    return sendSuccess(res, 200, "Tasks fetched", tasks, { pagination });
   } catch (err) {
     return sendError(res, err.statusCode || 500, err.message || "Server error");
   }

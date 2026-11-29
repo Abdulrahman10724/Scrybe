@@ -37,3 +37,9 @@ test("GET /health/queues and /api/v1/health/ip require X-Health-Token", async ()
   assert.equal(ip.body.ip, "203.0.113.5");
   assert.equal(ip.body.trustProxyHops, 2);
 });
+
+test("GET /api/v1/health is public and minimal (frontend warm-up ping)", async () => {
+  const res = await request(ctx.app).get("/api/v1/health");
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { success: true, status: "healthy" });
+});

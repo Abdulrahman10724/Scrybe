@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import invitationService from "../services/invitation.service";
+import { fulfilledEntry, isFresh, pendingEntry } from "../lib/fetch-cache";
 
 const initialState = {
   list: [],
@@ -11,6 +12,7 @@ const initialState = {
   saving: false,
   publicLoading: false,
   inboxLoading: false,
+  inboxRequest: null,
   error: null,
 };
 
@@ -38,13 +40,20 @@ export const fetchInvitationByToken = createAsyncThunk("invitations/fetchByToken
   }
 });
 
-export const fetchMyPendingInvitations = createAsyncThunk("invitations/fetchInbox", async (_, { rejectWithValue }) => {
-  try {
-    return await invitationService.listInbox();
-  } catch (error) {
-    return rejectWithValue(error?.message || "Unable to load invitations");
-  }
-});
+// The inbox menu is mounted by both the dashboard and the workspace layout.
+// Mounting it again within 30 s reuses the result; a realtime invitation
+// event or opening the menu passes { force: true }.
+export const fetchMyPendingInvitations = createAsyncThunk(
+  "invitations/fetchInbox",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await invitationService.listInbox();
+    } catch (error) {
+      return rejectWithValue(error?.message || "Unable to load invitations");
+    }
+  },
+  { condition: (arg, { getState }) => Boolean(arg?.force) || !isFresh(getState().invitations.inboxRequest) },
+);
 
 export const acceptInvitationByToken = createAsyncThunk("invitations/accept", async (token, { rejectWithValue }) => {
   try {
@@ -171,9 +180,11 @@ const invitationSlice = createSlice({
       })
       .addCase(fetchMyPendingInvitations.pending, (state) => {
         state.inboxLoading = true;
+        state.inboxRequest = pendingEntry();
       })
       .addCase(fetchMyPendingInvitations.fulfilled, (state, action) => {
         state.inboxLoading = false;
+        state.inboxRequest = fulfilledEntry();
         const nextInbox = action.payload?.data?.invitations || [];
         if (!isSameInbox(state.inbox, nextInbox)) {
           state.inbox = nextInbox;
@@ -181,6 +192,7 @@ const invitationSlice = createSlice({
       })
       .addCase(fetchMyPendingInvitations.rejected, (state, action) => {
         state.inboxLoading = false;
+        state.inboxRequest = null;
         state.error = action.payload || "Unable to load invitations";
       })
       .addCase(acceptInvitationByToken.fulfilled, (state, action) => {

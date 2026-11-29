@@ -1,5 +1,4 @@
 import {
-  ensureMessageIndexes,
   sanitizeMessage,
   findMessagesByChannel,
   findMessageById,
@@ -17,9 +16,6 @@ import { findWorkspaceById } from "../models/workspace.model.js";
 import { emitWorkspaceEvent } from "../socket/socket.service.js";
 import { assertChannelVisible } from "./channel.service.js";
 
-const ensureIndexes = async () => {
-  await ensureMessageIndexes();
-};
 
 const verifyChannelAccess = async (workspaceId, channelId, userId) => {
   const channel = await findChannelById(channelId);
@@ -34,14 +30,12 @@ const verifyChannelAccess = async (workspaceId, channelId, userId) => {
 };
 
 const listMessages = async (workspaceId, channelId, userId, { limit, before } = {}) => {
-  await ensureIndexes();
   await verifyChannelAccess(workspaceId, channelId, userId);
   const raw = await findMessagesByChannel(channelId, { limit, before });
   return raw.map(sanitizeMessage).reverse();
 };
 
 const createMessage = async (workspaceId, channelId,actor, data) => {
-  await ensureIndexes();
   const channel = await verifyChannelAccess(workspaceId, channelId, actor.id);
   await assertWorkspaceEditAccess(workspaceId, actor.id);
   const content = String(data.content || "").slice(0, 4000);
@@ -77,7 +71,6 @@ const createMessage = async (workspaceId, channelId,actor, data) => {
 };
 
 const updateMessage = async (workspaceId, channelId, messageId, userId, data) => {
-  await ensureIndexes();
   await verifyChannelAccess(workspaceId, channelId, userId);
 
   const existing = await findMessageById(messageId);
@@ -109,7 +102,6 @@ const updateMessage = async (workspaceId, channelId, messageId, userId, data) =>
 };
 
 const deleteMessage = async (workspaceId, channelId, messageId, userId) => {
-  await ensureIndexes();
   await verifyChannelAccess(workspaceId, channelId, userId);
   const existing = await findMessageById(messageId);
   if (!existing || existing.workspaceId?.toString() !== workspaceId) {
@@ -142,7 +134,7 @@ const deleteMessage = async (workspaceId, channelId, messageId, userId) => {
 };
 
 export {
-  ensureIndexes,
+  
   verifyChannelAccess,
   listMessages,
   createMessage,
@@ -151,7 +143,7 @@ export {
 };
 
 export default {
-  ensureIndexes,
+  
   verifyChannelAccess,
   listMessages,
   createMessage,

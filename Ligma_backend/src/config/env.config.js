@@ -12,6 +12,9 @@ dotenv.config({ path: path.join(__dirname, "../../.env") });
 const isProd = process.env.NODE_ENV === "production";
 
 const envSchema = z.object({
+  // Process roles (index.js): API and/or BullMQ workers.
+  RUN_API: z.string().optional().default("true").transform((v) => v.toLowerCase() !== "false"),
+  RUN_WORKERS: z.string().optional().default("true").transform((v) => v.toLowerCase() !== "false"),
   PORT: z.string().transform((val) => parseInt(val, 10)).default("5000"),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
@@ -57,6 +60,10 @@ const envSchema = z.object({
   // In production OPENROUTER_API_KEY must be provided. In development/test it's optional so server can start without a key.
   OPENROUTER_API_KEY: isProd ? z.string().min(1, "OPENROUTER_API_KEY is required") : z.string().optional().default("") ,
   OPENROUTER_MODEL: z.string().default("qwen/qwen3-next-80b-a3b-instruct:free"),
+  // Used when the primary model is rate limited (429) or failing.
+  OPENROUTER_FALLBACK_MODEL: z.string().optional().default(""),
+  // Concurrent classification jobs per worker process (I/O bound).
+  CLASSIFICATION_CONCURRENCY: z.string().optional().default("5").transform((v) => Math.min(Math.max(Number.parseInt(v, 10) || 5, 1), 20)),
   OPENROUTER_BASE_URL: z.string().url().default("https://openrouter.ai/api/v1"),
   OPENROUTER_CHAT_ENDPOINT: z.string().default("/chat/completions"),
   SOCKET_CORS_ORIGIN: z.string().default("http://localhost:5173"),
@@ -71,7 +78,25 @@ AUTH_RATE_LIMIT_MAX: z.string().transform((v) => parseInt(v, 10)).default("20"),
   // Redis — BullMQ job queues and the Socket.IO Redis adapter.
   // Defaults to localhost; Docker Compose overrides it with the "redis"
   // service name.
+  // MongoDB client tuning (src/config/db.config.js).
+  MONGODB_MAX_POOL_SIZE: z.string().optional().default("50").transform((v) => Number.parseInt(v, 10) || 50),
+  MONGODB_MIN_POOL_SIZE: z.string().optional().default("2").transform((v) => Number.parseInt(v, 10) || 0),
+  MONGODB_SERVER_SELECTION_TIMEOUT_MS: z
+    .string()
+    .optional()
+    .default("10000")
+    .transform((v) => Number.parseInt(v, 10) || 10000),
+  // "auto" = zstd/snappy when their optional packages are installed,
+  // otherwise none. Or a comma list, e.g. "zstd,zlib"; "none" disables.
+  MONGODB_COMPRESSORS: z.string().optional().default("auto"),
   REDIS_URL: z.string().default("redis://localhost:6379"),
+  // Replay snapshot every N events (src/services/replay-snapshot.service.js).
+  REPLAY_SNAPSHOT_EVERY: z.string().optional().default("200").transform((v) => Math.max(Number.parseInt(v, 10) || 200, 10)),
+  // Prefix for the app's own Redis keys (presence, typing, edit locks, AI cache).
+  REDIS_KEY_PREFIX: z.string().optional().default("scrybe:"),
+  // A socket counts as present for this long after its last heartbeat
+  // (heartbeat every third of it), so a crashed instance's users vanish.
+  PRESENCE_TTL_MS: z.string().optional().default("60000").transform((v) => Math.max(Number.parseInt(v, 10) || 60000, 1500)),
   // Set to "false" to run without Redis (tests / minimal local dev): BullMQ
   // queues reject immediately instead of buffering, and Socket.IO uses the
   // in-memory adapter (single instance only).

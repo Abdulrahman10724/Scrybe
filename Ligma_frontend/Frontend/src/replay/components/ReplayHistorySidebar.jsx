@@ -17,7 +17,8 @@ import HistoryEventIcon from "../../components/history/HistoryEventIcon";
 
 export default function ReplayHistorySidebar() {
   const dispatch = useDispatch();
-  const { events, index } = useSelector(selectReplay);
+  // The loaded window only; row i is global event windowStart + i.
+  const { events, index, windowStart } = useSelector(selectReplay);
   const listRef = useRef(null);
   const activeRef = useRef(null);
 
@@ -49,8 +50,9 @@ export default function ReplayHistorySidebar() {
         ) : (
           <ul className="p-2 space-y-1">
             {rows.map((event, i) => {
-              const isActive = i === index;
-              const isPast = i < index;
+              const globalIndex = windowStart + i;
+              const isActive = globalIndex === index;
+              const isPast = globalIndex < index;
 
               let relative = "";
               try {
@@ -64,7 +66,7 @@ export default function ReplayHistorySidebar() {
                   <button
                     ref={isActive ? activeRef : null}
                     type="button"
-                    onClick={() => dispatch(seekToIndex(i))}
+                    onClick={() => dispatch(seekToIndex(globalIndex))}
                     className={`w-full text-left flex items-start gap-2.5 px-2.5 py-2 rounded-lg border transition-all cursor-pointer ${
                       isActive
                         ? "bg-[color:var(--primary-soft)] border-[color:var(--primary)]/50 shadow-sm scale-[1.01]"
@@ -88,7 +90,7 @@ export default function ReplayHistorySidebar() {
                           {getEventLabel(event.eventType)}
                         </span>
                         <span className="shrink-0 text-[9px] text-[color:var(--text-secondary)] tabular-nums">
-                          #{i + 1}
+                          #{globalIndex + 1}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[10px] text-[color:var(--text-secondary)] mt-0.5">

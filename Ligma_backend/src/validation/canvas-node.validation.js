@@ -31,6 +31,8 @@ const updateNodeSchema = z.object({
       // Validated again against the node's actual type in the service.
       data: anyNodeDataPatchSchema.optional(),
       parentNodeId: z.string().regex(/^[a-f0-9]{24}$/i, "Invalid parent node id").nullable().optional(),
+      // Optimistic concurrency for text/label edits (see updateCanvasNode).
+      expectedTextVersion: z.number().int().min(0).optional(),
     })
     .strict()
     .refine((body) => Object.keys(body).length > 0, {

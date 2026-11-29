@@ -3,10 +3,10 @@ import {
   VALID_NODE_TYPES,
   createNode,
   deleteNode,
-  ensureCanvasNodeIndexes,
   findNodeById,
   findNodesByWorkspace,
   sanitizeCanvasNode,
+  sanitizeCanvasNodeForList,
   updateNode,
 } from "../models/canvas-node.model.js";
 import {
@@ -28,6 +28,18 @@ import { enqueueTaskJob } from "../queues/task.queue.js";
 const toIsoString = (value) => (value ? new Date(value).toISOString() : null);
 
 const NODE_GEOMETRY_KEYS = new Set(["width", "height", "radius", "dx", "dy"]);
+
+// Which data key holds a node's user text (same mapping as the client).
+const TEXT_KEY_BY_TYPE = {
+  sticky: "text",
+  text: "text",
+  rectangle: "label",
+  circle: "label",
+  arrow: "label",
+  diamond: "label",
+  triangle: "label",
+  line: "label",
+};
 
 const pickKeys = (object, keys) => {
   const result = {};
@@ -85,12 +97,20 @@ const buildNodeUpdateEvent = (beforeNode, afterNode, payload) => {
   };
 };
 
+// Hard cap for one canvas load. A canvas is loaded in full (it is drawn in
+// full), but never more than this; `truncated` tells the client it hit it.
+const CANVAS_NODE_LIMIT = 5000;
+
 const listCanvasNodes = async (workspaceId, userId) => {
-  await ensureCanvasNodeIndexes();
   await assertWorkspaceAccess(workspaceId, userId);
 
-  const nodes = await findNodesByWorkspace(workspaceId);
-  return nodes.map(sanitizeCanvasNode);
+  const rows = await findNodesByWorkspace(workspaceId, { limit: CANVAS_NODE_LIMIT + 1 });
+  const truncated = rows.length > CANVAS_NODE_LIMIT;
+  return {
+    nodes: (truncated ? rows.slice(0, CANVAS_NODE_LIMIT) : rows).map(sanitizeCanvasNodeForList),
+    truncated,
+    limit: CANVAS_NODE_LIMIT,
+  };
 };
 
 const assertNodeAccess = async (workspaceId, userId, nodeId) => {
@@ -113,7 +133,6 @@ const assertNodeAccess = async (workspaceId, userId, nodeId) => {
 };
 
 const createCanvasNode = async (workspaceId, userId, payload) => {
-  await ensureCanvasNodeIndexes();
   await assertWorkspaceEditAccess(workspaceId, userId);
 
   const { type, x, y, data, parentNodeId } = payload;
@@ -200,7 +219,26 @@ const updateCanvasNode = async (workspaceId, userId, nodeId, payload) => {
       : null;
   }
 
-  const updated = await updateNode(nodeId, workspaceId, updateFields);
+  // Text/label edits are versioned: a client that edited an older version
+  // gets 409 NODE_CONFLICT with the current node instead of overwriting.
+  const textField = TEXT_KEY_BY_TYPE[existing.type];
+  const textChanges =
+    payload.data !== undefined &&
+    Object.prototype.hasOwnProperty.call(payload.data, textField) &&
+    payload.data[textField] !== existing.data?.[textField];
+
+  const updated = await updateNode(nodeId, workspaceId, updateFields, {
+    expectedTextVersion: textChanges ? payload.expectedTextVersion : undefined,
+    bumpTextVersion: textChanges,
+  });
+  if (!updated) {
+    const current = await findNodeById(nodeId);
+    const error = new Error("This note was changed by someone else while you were editing.");
+    error.statusCode = 409;
+    error.code = "NODE_CONFLICT";
+    error.data = { node: sanitizeCanvasNode(current) };
+    throw error;
+  }
   const sanitized = sanitizeCanvasNode(updated);
 
   const event = buildNodeUpdateEvent(existing, sanitized, payload);
@@ -400,6 +438,7 @@ const updateCanvasNodePermissions = async (
 };
 
 export {
+  CANVAS_NODE_LIMIT,
   VALID_NODE_TYPES,
   listCanvasNodes,
   createCanvasNode,

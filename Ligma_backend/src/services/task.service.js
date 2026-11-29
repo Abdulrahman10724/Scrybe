@@ -1,5 +1,4 @@
 import {
-  ensureTaskIndexes,
   createTask,
   updateTask,
   deleteTask,
@@ -11,24 +10,24 @@ import {
 import { emitWorkspaceEvent } from "../socket/socket.service.js";
 import { appendEvent, EVENT_TYPES } from "./event-log.service.js";
 import logger from "../utils/logger.util.js";
+import { parsePaging, toPage } from "../utils/pagination.util.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess } from "./member.service.js";
-const ensureIndexes = async () => {
-  await ensureTaskIndexes();
-};
 
-const listTasks = async (workspaceId, userId) => {
-  await ensureIndexes();
+const TASK_PAGE = { defaultLimit: 200, maxLimit: 500 };
+
+const listTasks = async (workspaceId, userId, query = {}) => {
   await assertWorkspaceAccess(workspaceId, userId);
-  const tasks = await findTasksByWorkspace(workspaceId);
-  return tasks.map(sanitizeTask);
+  const paging = parsePaging(query, TASK_PAGE);
+  const rows = await findTasksByWorkspace(workspaceId, { limit: paging.limit + 1, offset: paging.offset });
+  const { items, pagination } = toPage(rows, paging);
+  return { tasks: items.map(sanitizeTask), pagination };
 };
 
 const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId); 
   const existing = nodeId ? await findTaskByNodeId(workspaceId, nodeId) : null;
   if (existing) {
-    logger.info(`task.service: task already exists for node=${nodeId} task=${existing._id}`);
+    logger.debug(`task.service: task already exists for node=${nodeId} task=${existing._id}`);
     return sanitizeTask(existing);
   }
 
@@ -47,7 +46,7 @@ const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
   };
 
   const created = await createTask(doc);
-  logger.info(`task.service: created task id=${created._id} for node=${nodeId}`);
+  logger.debug(`task.service: created task id=${created._id} for node=${nodeId}`);
   const sanitized = sanitizeTask(created);
 
   try {
@@ -88,7 +87,6 @@ const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
 };
 
 const updateTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId); 
   const existing = await findTaskByNodeId(workspaceId, nodeId);
 
@@ -132,7 +130,6 @@ const updateTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
   return sanitized;
 };
 const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId);
   const existing = await findTaskByNodeId(workspaceId, nodeId);
   if (!existing) return;
@@ -143,7 +140,7 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
   }
 
   await deleteTask(existing._id.toString(), workspaceId);
-  logger.info(`task.service: removed task ${existing._id} for node=${nodeId}`);
+  logger.debug(`task.service: removed task ${existing._id} for node=${nodeId}`);
 
   try {
     await appendEvent({
@@ -168,7 +165,7 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
     const col = await (await import("../config/db.config.js")).getCollection("tasks");
     const { ObjectId } = await import("mongodb");
     const res = await col.deleteMany({ workspaceId: new ObjectId(workspaceId), parentTaskId: new ObjectId(existing._id) });
-    if (res.deletedCount > 0) logger.info(`task.service: also removed ${res.deletedCount} subtasks for parent=${existing._id}`);
+    if (res.deletedCount > 0) logger.debug(`task.service: also removed ${res.deletedCount} subtasks for parent=${existing._id}`);
   } catch (err) {
     logger.warn("task.service: failed to cascade-delete subtasks", err?.message || err);
   }
@@ -186,7 +183,6 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
  * which would silently fail with removeTaskForNode.
  */
 const removeTaskById = async (workspaceId, taskId, actorId = null) => {
-  await ensureIndexes();
     await assertWorkspaceEditAccess(workspaceId, actorId); 
   const existing = await findTaskById(taskId);
   if (!existing) return;
@@ -199,7 +195,7 @@ const removeTaskById = async (workspaceId, taskId, actorId = null) => {
   }
 
   await deleteTask(taskId, workspaceId);
-  logger.info(`task.service: removed task ${taskId} (nodeId=${existing.nodeId || "null"})`);
+  logger.debug(`task.service: removed task ${taskId} (nodeId=${existing.nodeId || "null"})`);
 
   try {
     await appendEvent({
@@ -222,7 +218,7 @@ const removeTaskById = async (workspaceId, taskId, actorId = null) => {
     const col = await (await import("../config/db.config.js")).getCollection("tasks");
     const { ObjectId } = await import("mongodb");
     const res = await col.deleteMany({ workspaceId: new ObjectId(workspaceId), parentTaskId: new ObjectId(existing._id) });
-    if (res.deletedCount > 0) logger.info(`task.service: cascade-deleted ${res.deletedCount} subtasks for parent=${taskId}`);
+    if (res.deletedCount > 0) logger.debug(`task.service: cascade-deleted ${res.deletedCount} subtasks for parent=${taskId}`);
   } catch (err) {
     logger.warn("task.service: failed to cascade-delete subtasks", err?.message || err);
   }
@@ -240,7 +236,6 @@ const getTaskById = async (taskId) => {
 };
 
 const updateTaskById = async (workspaceId, taskId, data = {}, actorId = null) => {
-  await ensureIndexes();
   await assertWorkspaceEditAccess(workspaceId, actorId);
 
   const existing = await findTaskById(taskId);
@@ -283,6 +278,6 @@ const updateTaskById = async (workspaceId, taskId, data = {}, actorId = null) =>
   return sanitized;
 };
 
-export { ensureIndexes, listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };
+export { listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };
 
-export default { ensureIndexes, listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };
+export default { listTasks, createTaskForNode, updateTaskForNode, updateTaskById, removeTaskForNode, removeTaskById, getTaskById };

@@ -1,6 +1,7 @@
 import { extractReferences } from "../utils/regex.util.js";
 import { classifyWithOpenRouter } from "./ai.service.js";
 import logger from "../utils/logger.util.js";
+import { getCachedClassification, setCachedClassification } from "./ai-cache.service.js";
 
 const PLACEHOLDERS = [
   "New note",
@@ -25,11 +26,17 @@ const classifyNodeContent = async (rawText, { strict = false } = {}) => {
   // this is independent of and additive to the title-based category below.
   const { references, emails, cleanedText } = extractReferences(rawText || "");
 
-  logger.info(`classification.service: rawText='${String(rawText).slice(0, 200)}' cleaned='${String(cleanedText).slice(0, 200)}' refs=${(references || []).length} emails=${(emails || []).length}`);
+  // Never log user text: sizes only.
+  logger.debug("classification.service: input", {
+    length: String(rawText || "").length,
+    cleanedLength: String(cleanedText || "").length,
+    refs: (references || []).length,
+    emails: (emails || []).length,
+  });
 
   const textForPlaceholderCheck = (rawText || "").trim();
   if (!textForPlaceholderCheck || PLACEHOLDERS.includes(textForPlaceholderCheck)) {
-    logger.info(`classification.service: skipping classification due to placeholder/empty`);
+    logger.debug("classification.service: skipping placeholder/empty text");
     return { classification: null, references, emails, title: "", description: "" };
   }
 
@@ -48,8 +55,15 @@ const classifyNodeContent = async (rawText, { strict = false } = {}) => {
   }
 
   try {
+    // Identical titles never hit the API twice (7-day cache).
+    const cached = await getCachedClassification(titleForClassification);
+    if (cached) {
+      logger.debug("classification.service: cache hit", { category: cached });
+      return { classification: cached, references, emails, title, description, cached: true };
+    }
     const cls = await classifyWithOpenRouter(titleForClassification, { strict });
-    logger.info(`classification.service: ai returned='${String(cls)}' (based on title only: '${titleForClassification}')`);
+    await setCachedClassification(titleForClassification, cls);
+    logger.debug("classification.service: classified", { category: cls, titleLength: titleForClassification.length });
     return { classification: cls, references, emails, title, description };
   } catch (err) {
     if (strict) {

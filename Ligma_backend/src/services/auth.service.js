@@ -3,7 +3,6 @@ import bcrypt from "bcryptjs";
 
 import {
   createUser,
-  ensureUserIndexes,
   findUserByEmail,
   findUserById,
   sanitizeUser,
@@ -135,7 +134,6 @@ const logoutAll = async (userId) => {
 };
 
 const register = async ({ name, email, password }, { userAgent } = {}) => {
-  await ensureUserIndexes();
 
   const existingUser = await findUserByEmail(email);
 
@@ -166,7 +164,6 @@ const register = async ({ name, email, password }, { userAgent } = {}) => {
 };
 
 const login = async ({ email, password }, { userAgent } = {}) => {
-  await ensureUserIndexes();
 
   const user = await findUserByEmail(email);
 
@@ -261,7 +258,6 @@ const resendVerificationEmail = async ({ email }) => {
 // account enumeration). The email is queued fire-and-forget so response
 // time doesn't depend on Redis either.
 const forgotPassword = async ({ email }) => {
-  await ensureUserIndexes();
   const user = await findUserByEmail(email);
 
   if (user) {

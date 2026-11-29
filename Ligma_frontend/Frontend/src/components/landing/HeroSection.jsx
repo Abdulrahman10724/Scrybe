@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { ChevronDown, ArrowRight, Zap } from "lucide-react";
+import { useElementActive } from "./section-activity";
 
 /* ── Word-stagger headline ── */
 const HEADLINE_WORDS = [
@@ -306,12 +307,13 @@ function useMagneticButton(strength = 0.35) {
 }
 
 /* ── Typing text component ── */
-function TypingText({ texts, speed = 60, pause = 1800 }) {
+function TypingText({ texts, speed = 60, pause = 1800, active = true }) {
   const [phase, setPhase] = useState(0); // which text
   const [charIdx, setCharIdx] = useState(0);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    if (!active) return undefined; // paused off-screen / hidden tab
     const current = texts[phase];
     if (!deleting && charIdx < current.length) {
       const t = setTimeout(() => setCharIdx((c) => c + 1), speed);
@@ -326,7 +328,7 @@ function TypingText({ texts, speed = 60, pause = 1800 }) {
       setDeleting(false);
       setPhase((p) => (p + 1) % texts.length);
     }
-  }, [charIdx, deleting, phase, texts, speed, pause]);
+  }, [charIdx, deleting, phase, texts, speed, pause, active]);
 
   return (
     <span>
@@ -352,6 +354,8 @@ function TypingText({ texts, speed = 60, pause = 1800 }) {
 /* ═══════════════════════════════════════════════════════════ */
 export default function HeroSection() {
   const prefersReducedMotion = useReducedMotion();
+  const heroRef = useRef(null);
+  const heroActive = useElementActive(heroRef);
   const [isDark, setIsDark] = useState(false);
   const [showAiTag, setShowAiTag] = useState(false);
   const [showTaskChip, setShowTaskChip] = useState(false);
@@ -403,7 +407,7 @@ export default function HeroSection() {
   const [zubairPos, setZubairPos] = useState({ x: 255, y: 45 });
 
   useEffect(() => {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || !heroActive) return;
     const AYESHA_WAYPOINTS = [
       { x: 50, y: 55 },
       { x: 80, y: 90 },
@@ -425,10 +429,11 @@ export default function HeroSection() {
       setZubairPos(ZUBAIR_WAYPOINTS[zi]);
     }, 2200);
     return () => clearInterval(interval);
-  }, [prefersReducedMotion]);
+  }, [prefersReducedMotion, heroActive]);
 
   return (
     <section
+      ref={heroRef}
       style={{
         position: "relative",
         minHeight: "100svh",

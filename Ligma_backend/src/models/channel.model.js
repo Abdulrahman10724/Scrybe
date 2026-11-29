@@ -84,7 +84,6 @@ const deleteChannel = async (channelId, workspaceId) =>
 
 // Seeds default channels (idempotent) for a new workspace
 const seedDefaultChannels = async (workspaceId, ownerId) => {
-  await ensureChannelIndexes();
   const existing = await findChannelsByWorkspace(workspaceId);
   const existingNames = new Set(existing.map((c) => c.name));
   for (const name of DEFAULT_CHANNELS) {

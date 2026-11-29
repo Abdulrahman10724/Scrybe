@@ -10,8 +10,8 @@ import { findNodeById, sanitizeCanvasNode } from "../models/canvas-node.model.js
 import { findTaskById, sanitizeTask } from "../models/task.model.js";
 const listMembersHandler = async (req, res, next) => {
   try {
-    const members = await listWorkspaceMembers(req.params.workspaceId, req.user.id);
-    return sendSuccess(res, 200, "Members retrieved successfully", { members });
+    const { members, pagination } = await listWorkspaceMembers(req.params.workspaceId, req.user.id, req.query);
+    return sendSuccess(res, 200, "Members retrieved successfully", { members }, { pagination });
   } catch (error) {
     return next(error);
   }
@@ -30,7 +30,7 @@ const changeMemberRoleHandler = async (req, res, next) => {
     // Push the new role to every live session of that user so their UI
     // (useWorkspaceRole) updates without a reload. Server-side checks read
     // the role from the database on every mutating event.
-    notifyRoleChanged(workspaceId, userId, member.role);
+    await notifyRoleChanged(workspaceId, userId, member.role);
 
     return sendSuccess(res, 200, "Member role updated successfully", { member });
   } catch (error) {

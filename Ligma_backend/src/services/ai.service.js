@@ -39,74 +39,100 @@ const parseClassification = (raw) => {
   return null;
 };
 
-const classifyWithOpenRouter = async (text, { strict = false } = {}) => {
-  // Short-circuit when no API key is configured (development mode)
-  if (!config.OPENROUTER_API_KEY) return null;
+// Retry-After (seconds or HTTP date) -> milliseconds; default 30s.
+const retryAfterMs = (err) => {
+  const header = err?.response?.headers?.["retry-after"];
+  if (header === undefined || header === null || header === "") return 30 * 1000;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 30 * 1000;
+};
 
+// Worth trying the fallback model: rate limited, server error, network/timeout.
+const isTransientFailure = (err) => {
+  const status = err?.response?.status;
+  return status === 429 || (status >= 500 && status < 600) || !status;
+};
+
+const callModel = async (model, text) => {
   const url = `${config.OPENROUTER_BASE_URL}${config.OPENROUTER_CHAT_ENDPOINT}`;
-
   const system = { role: "system", content: CLASSIFIER_SYSTEM_PROMPT };
-
   const user = {
     role: "user",
     content: `Classify the following text:\n\n${text}\n\nRespond only with one of: Action, Decision, Question, Information`,
   };
 
-  try {
-    const resp = await axios.post(
-      url,
-      {
-        model: config.OPENROUTER_MODEL,
-        messages: [system, user],
-        max_tokens: 16,
-        temperature: 0.0,
+  const resp = await axios.post(
+    url,
+    {
+      model,
+      messages: [system, user],
+      max_tokens: 16,
+      temperature: 0.0,
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${config.OPENROUTER_API_KEY}`,
+        "Content-Type": "application/json",
       },
-      {
-        headers: {
-          Authorization: `Bearer ${config.OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        timeout: 10000,
-      }
-    );
+      timeout: 10000,
+    }
+  );
 
-    const choices = resp?.data?.choices || resp?.data?.output || null;
-    const textOut = choices && choices[0] && (choices[0].message?.content || choices[0].text || "");
-    if (!textOut) {
-      if (strict) {
-        throw new Error("OpenRouter returned an empty classification response");
+  const choices = resp?.data?.choices || resp?.data?.output || null;
+  return (choices && choices[0] && (choices[0].message?.content || choices[0].text || "")) || "";
+};
+
+// Primary model, then OPENROUTER_FALLBACK_MODEL when the primary is rate
+// limited or failing. If every model is rate limited the error carries
+// `retryAfterMs` so the worker can pause the queue instead of retrying.
+const classifyWithOpenRouter = async (text, { strict = false } = {}) => {
+  // Short-circuit when no API key is configured (development mode)
+  if (!config.OPENROUTER_API_KEY) return null;
+
+  const models = [config.OPENROUTER_MODEL, config.OPENROUTER_FALLBACK_MODEL].filter(
+    (model, i, all) => model && all.indexOf(model) === i,
+  );
+
+  let lastError = null;
+  let rateLimitedFor = 0;
+  for (const model of models) {
+    try {
+      const textOut = await callModel(model, text);
+      if (!textOut) {
+        if (strict) throw new Error("OpenRouter returned an empty classification response");
+        return null;
       }
 
+      const cleaned = textOut.trim();
+      const category = parseClassification(cleaned);
+      if (category) return category;
+      if (strict) throw new Error(`OpenRouter returned an unsupported classification: ${cleaned}`);
       return null;
+    } catch (err) {
+      lastError = err;
+      if (err?.response?.status === 429) rateLimitedFor = Math.max(rateLimitedFor, retryAfterMs(err));
+      logger.warn("AI classify failed", {
+        model,
+        status: err.response?.status,
+        code: err.code,
+        message: err.message,
+      });
+      if (!err.response && !err.code && !strict) break; // our own parse error, not the API
+      if (!isTransientFailure(err)) break; // auth/config errors: the fallback won't help
     }
-
-    const cleaned = textOut.trim();
-    const category = parseClassification(cleaned);
-    if (category) return category;
-    if (strict) {
-      throw new Error(`OpenRouter returned an unsupported classification: ${cleaned}`);
-    }
-
-    return null;
-  } catch (err) {
-    const friendlyMessage = toFriendlyAiErrorMessage(err);
-
-    logger.warn("AI classify failed", {
-      status: err.response?.status,
-      code: err.code,
-      data: err.response?.data,
-      message: err.message,
-    });
-
-    if (strict) {
-      const friendlyErr = new Error(friendlyMessage);
-      friendlyErr.statusCode = err.response?.status || 503;
-      friendlyErr.cause = err;
-      throw friendlyErr;
-    }
-
-    return null;
   }
+
+  if (strict) {
+    const friendlyErr = new Error(toFriendlyAiErrorMessage(lastError));
+    friendlyErr.statusCode = lastError?.response?.status || 503;
+    friendlyErr.cause = lastError;
+    if (rateLimitedFor && lastError?.response?.status === 429) friendlyErr.retryAfterMs = rateLimitedFor;
+    throw friendlyErr;
+  }
+
+  return null;
 };
 
 // Maps low-level axios/network errors to messages a user can actually act on,
@@ -142,6 +168,6 @@ const toFriendlyAiErrorMessage = (err) => {
   return "AI classification is currently unavailable. Please try again.";
 };
 
-export { classifyWithOpenRouter, parseClassification, CLASSIFIER_SYSTEM_PROMPT };
+export { classifyWithOpenRouter, parseClassification, retryAfterMs, CLASSIFIER_SYSTEM_PROMPT };
 
 export default { classifyWithOpenRouter, parseClassification };

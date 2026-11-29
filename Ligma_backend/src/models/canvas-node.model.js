@@ -29,6 +29,15 @@ const ensureCanvasNodeIndexes = async () => {
   await canvasNodeIndexesPromise;
 };
 
+// List payload: no AI bookkeeping defaults for fields the client never reads.
+const sanitizeCanvasNodeForList = (node) => {
+  const sanitized = sanitizeCanvasNode(node);
+  for (const key of ["aiClassifiedAt", "aiClassificationJobId", "aiClassificationTitle", "aiClassificationDescription", "aiReferences", "aiEmails"]) {
+    delete sanitized[key];
+  }
+  return sanitized;
+};
+
 const sanitizeCanvasNode = (node) => {
   if (!node) return null;
 
@@ -51,17 +60,50 @@ const sanitizeCanvasNode = (node) => {
     aiClassificationDescription: node.aiClassificationDescription || "",
     aiReferences: Array.isArray(node.aiReferences) ? [...node.aiReferences] : [],
     aiEmails: Array.isArray(node.aiEmails) ? [...node.aiEmails] : [],
+    // Bumped only by text/label changes (optimistic concurrency, B11).
+    textVersion: Number.isInteger(node.textVersion) ? node.textVersion : 0,
   };
 };
 
-const findNodesByWorkspace = async (workspaceId) =>
-  getCanvasNodesCollection()
-    .find({ workspaceId: new ObjectId(workspaceId) })
-    .sort({ createdAt: 1 })
-    .toArray();
+// Fields the canvas renders. The AI bookkeeping fields (classification job
+// id, extracted title/description/references/emails) are server-side only.
+const NODE_LIST_PROJECTION = {
+  workspaceId: 1,
+  createdById: 1,
+  type: 1,
+  x: 1,
+  y: 1,
+  data: 1,
+  locked: 1,
+  lockedBy: 1,
+  lockedAt: 1,
+  allowedUserIds: 1,
+  parentNodeId: 1,
+  aiClassification: 1,
+  textVersion: 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+const findNodesByWorkspace = async (workspaceId, { limit = 0 } = {}) => {
+  const cursor = getCanvasNodesCollection()
+    .find({ workspaceId: new ObjectId(workspaceId) }, { projection: NODE_LIST_PROJECTION })
+    .sort({ createdAt: 1 });
+  if (limit) cursor.limit(limit);
+  return cursor.toArray();
+};
 
 const findNodeById = async (nodeId) =>
   getCanvasNodesCollection().findOne({ _id: new ObjectId(nodeId) });
+
+// Only what the realtime permission check needs (socket/access-cache.js).
+const findNodeAccessInfo = async (nodeId) =>
+  ObjectId.isValid(nodeId)
+    ? getCanvasNodesCollection().findOne(
+        { _id: new ObjectId(nodeId) },
+        { projection: { workspaceId: 1, type: 1, locked: 1, allowedUserIds: 1, createdById: 1 } },
+      )
+    : null;
 const createNode = async ({ workspaceId, createdById, type, x, y, data, parentNodeId = null }) => {
   const now = new Date();
   const nodeDocument = {
@@ -83,6 +125,7 @@ const createNode = async ({ workspaceId, createdById, type, x, y, data, parentNo
     aiReferences: [],
     aiEmails: [],
     parentNodeId: parentNodeId ? new ObjectId(parentNodeId) : null,
+    textVersion: 0,
     createdAt: now,
     updatedAt: now,
   };
@@ -91,11 +134,20 @@ const createNode = async ({ workspaceId, createdById, type, x, y, data, parentNo
 
   return { ...nodeDocument, _id: result.insertedId };
 };
-const updateNode = async (nodeId, workspaceId, updateFields) => {
+// `expectedTextVersion` (optional): only update if the node's text version
+// still matches (returns null otherwise); `bumpTextVersion` increments it.
+const updateNode = async (nodeId, workspaceId, updateFields, { expectedTextVersion, bumpTextVersion = false } = {}) => {
   const now = new Date();
+  const filter = { _id: new ObjectId(nodeId), workspaceId: new ObjectId(workspaceId) };
+  if (Number.isInteger(expectedTextVersion)) {
+    filter.$or =
+      expectedTextVersion === 0
+        ? [{ textVersion: 0 }, { textVersion: { $exists: false } }]
+        : [{ textVersion: expectedTextVersion }];
+  }
   return getCanvasNodesCollection().findOneAndUpdate(
-    { _id: new ObjectId(nodeId), workspaceId: new ObjectId(workspaceId) },
-    { $set: { ...updateFields, updatedAt: now } },
+    filter,
+    { $set: { ...updateFields, updatedAt: now }, ...(bumpTextVersion ? { $inc: { textVersion: 1 } } : {}) },
     { returnDocument: "after", includeResultMetadata: false }
   );
 };
@@ -112,8 +164,10 @@ export {
   DEFAULT_ALLOWED_USER_IDS,
   ensureCanvasNodeIndexes,
   sanitizeCanvasNode,
+  sanitizeCanvasNodeForList,
   findNodesByWorkspace,
   findNodeById,
+  findNodeAccessInfo,
   createNode,
   updateNode,
   deleteNode,
@@ -125,8 +179,10 @@ export default {
   DEFAULT_ALLOWED_USER_IDS,
   ensureCanvasNodeIndexes,
   sanitizeCanvasNode,
+  sanitizeCanvasNodeForList,
   findNodesByWorkspace,
   findNodeById,
+  findNodeAccessInfo,
   createNode,
   updateNode,
   deleteNode,

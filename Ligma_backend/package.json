@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "worker": "node worker.js",
     "test": "node --test --test-concurrency=1 --test-timeout=120000 \"tests/**/*.test.js\""
   },
   "author": "",
@@ -16,6 +17,7 @@
     "axios": "^1.18.1",
     "bcryptjs": "^3.0.2",
     "bullmq": "^6.1.0",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
@@ -25,7 +27,6 @@
     "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^7.4.0",
-    "morgan": "^1.11.0",
     "sib-api-v3-sdk": "^8.5.0",
     "socket.io": "^4.8.3",
     "uuid": "^11.1.0",

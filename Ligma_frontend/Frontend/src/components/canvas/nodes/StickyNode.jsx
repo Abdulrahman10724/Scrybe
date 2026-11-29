@@ -71,6 +71,8 @@ function StickyNode({
         height={height}
         cornerRadius={CORNER_RADIUS}
         fill="rgba(0,0,0,0.08)"
+        listening={false}
+        perfectDrawEnabled={false}
       />
       {/* Card body */}
       <Rect
@@ -81,6 +83,7 @@ function StickyNode({
         stroke={isSelected ? "#6366F1" : "transparent"}
         strokeWidth={isSelected ? 2 : 0}
         opacity={isLocked ? 0.82 : 1}
+        perfectDrawEnabled={false}
       />
       {/* Text content — hidden while the HTML textarea overlay is editing
           this node, to avoid a stale "ghost" duplicate showing underneath. */}
@@ -96,6 +99,7 @@ function StickyNode({
           fill={textColor}
           wrap="word"
           ellipsis
+          listening={false}
         />
       )}
       {isLocked && (

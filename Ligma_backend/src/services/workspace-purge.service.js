@@ -15,6 +15,7 @@ const WORKSPACE_SCOPED_COLLECTIONS = [
   "zones",
   "workspaceMembers",
   "invitations",
+  "eventSnapshots",
 ];
 
 const workspaceFilter = (workspaceId) => ({

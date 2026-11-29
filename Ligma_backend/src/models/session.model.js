@@ -26,7 +26,6 @@ const hashRefreshToken = (token) => crypto.createHash("sha256").update(String(to
 const generateRefreshToken = () => crypto.randomBytes(32).toString("base64url"); // 256 bits
 
 const createSession = async ({ userId, userAgent = "", ttlDays }) => {
-  await ensureSessionIndexes();
 
   const rawToken = generateRefreshToken();
   const now = new Date();

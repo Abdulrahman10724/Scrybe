@@ -1,4 +1,5 @@
-import { format, formatDistanceToNowStrict, isSameDay, isToday, parseISO } from "date-fns";
+// Date formatting helpers live in workspace-chat.format.js (date-fns), so
+// the store and services can use these without pulling date-fns in.
 
 const NODE_REFERENCE_PATTERN = /\[\[node:([^|\]]+)\|([^\]]+)\]\]/g;
 const MENTION_PATTERN = /(^|\s)@([\w.-]+)/g;
@@ -54,38 +55,6 @@ export function normalizeMessage(message = {}) {
   };
 }
 
-export function groupMessages(messages = []) {
-  return messages.map((message, index) => {
-    const previous = messages[index - 1];
-    const previousDate = previous ? parseISO(previous.createdAt) : null;
-    const currentDate = parseISO(message.createdAt);
-
-    const isGrouped = Boolean(
-      previous &&
-      previous.user.id === message.user.id &&
-      currentDate.getTime() - previousDate.getTime() < 5 * 60 * 1000 &&
-      isSameDay(previousDate, currentDate)
-    );
-
-    return {
-      ...message,
-      isGrouped,
-      showDateSeparator: !previous || !isSameDay(previousDate, currentDate),
-      dateLabel: isToday(currentDate) ? "Today" : format(currentDate, "EEEE, MMM d"),
-    };
-  });
-}
-
-export function formatMessageTime(timestamp) {
-  if (!timestamp) return "";
-  return format(parseISO(timestamp), "h:mm a");
-}
-
-export function formatRelativeTime(timestamp) {
-  if (!timestamp) return "";
-  return formatDistanceToNowStrict(parseISO(timestamp), { addSuffix: true });
-}
-
 export function serializeNodeReference(node) {
   return `[[node:${node.id}|${(node.data?.text || node.data?.label || node.name || node.type || "Node").replace(/\]/g, "") }]]`;
 }
@@ -118,9 +87,6 @@ export function splitMessageContent(content = "") {
 export default {
   normalizeChannel,
   normalizeMessage,
-  groupMessages,
-  formatMessageTime,
-  formatRelativeTime,
   extractNodeReferences,
   extractMentions,
   serializeNodeReference,

@@ -1,13 +1,14 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import morgan from "morgan";
 import cookieParser from "cookie-parser";
+import compression from "compression";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 import config from "./config/env.config.js";
 import { getBullMQHealth } from "./config/bullmq.config.js";
 import errorHandler from "./middleware/error.middleware.js";
+import requestLogger from "./middleware/request-log.middleware.js";
 import { forwardedChain, peerAddress } from "./utils/client-ip.util.js";
 import { requireHealthToken } from "./middleware/health-token.middleware.js";
 
@@ -30,6 +31,9 @@ const createApp = ({ isBackgroundJobsEnabled = () => false } = {}) => {
 
   // Security & core middleware
   app.use(helmet());
+  // gzip for JSON responses over 1KB (canvas and task lists are hundreds of
+  // KB uncompressed). Socket.IO traffic does not go through Express.
+  app.use(compression({ threshold: 1024 }));
   app.use(
     cors({
       origin: config.CLIENT_URL,
@@ -42,7 +46,7 @@ const createApp = ({ isBackgroundJobsEnabled = () => false } = {}) => {
   app.use(express.urlencoded({ extended: true, limit: "256kb" }));
   app.use(cookieParser());
   if (config.NODE_ENV !== "test") {
-    app.use(morgan(config.NODE_ENV === "development" ? "dev" : "combined"));
+    app.use(requestLogger);
   }
 
   // Global rate limiter
@@ -68,6 +72,9 @@ const createApp = ({ isBackgroundJobsEnabled = () => false } = {}) => {
   // Public health checks: status only, no environment or internals.
   app.get("/", (req, res) => res.json({ status: "ok" }));
   app.get("/health", (req, res) => res.json({ success: true, status: "healthy" }));
+  // Same, under /api/v1 so the frontend can reach it through the Vercel
+  // rewrite (used to wake a sleeping Render instance early).
+  app.get("/api/v1/health", (req, res) => res.json({ success: true, status: "healthy" }));
 
   // Internal diagnostics (X-Health-Token).
   app.get("/health/queues", requireHealthToken, (req, res) => {

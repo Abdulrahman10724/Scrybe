@@ -18,12 +18,11 @@ import { indexToPercent, percentToIndex } from "../replay.service";
 
 export default function ReplayTimeline() {
   const dispatch = useDispatch();
-  const { events, index } = useSelector(selectReplay);
+  const { events, index, total, windowStart } = useSelector(selectReplay);
   const trackRef = useRef(null);
   const rafRef = useRef(null);
   const isDraggingRef = useRef(false);
 
-  const total = events.length;
   const percent = useMemo(() => indexToPercent(index, total), [index, total]);
 
   const seekFromClientX = useCallback(
@@ -90,7 +89,8 @@ export default function ReplayTimeline() {
     const step = Math.max(1, Math.ceil(total / 80));
     const out = [];
     for (let i = 0; i < total; i += step) {
-      const evt = events[i];
+      // Only the loaded window's event types are known; other ticks are neutral.
+      const evt = events[i - windowStart];
       const isTask = evt?.eventType?.startsWith("TASK_");
       out.push({
         left: ((i + 1) / total) * 100,
@@ -99,7 +99,7 @@ export default function ReplayTimeline() {
       });
     }
     return out;
-  }, [events, total]);
+  }, [events, total, windowStart]);
 
   return (
     <div className="w-full flex flex-col gap-2 select-none">

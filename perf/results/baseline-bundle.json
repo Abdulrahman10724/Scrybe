@@ -1,0 +1,44 @@
+{
+  "totalJs": {
+    "rawKB": 1663.4,
+    "gzipKB": 486.2,
+    "chunks": 1
+  },
+  "routes": {
+    "/": {
+      "chunks": 1,
+      "rawKB": 1663.4,
+      "gzipKB": 486.2
+    },
+    "/login": {
+      "chunks": 1,
+      "rawKB": 1663.4,
+      "gzipKB": 486.2
+    },
+    "/dashboard": {
+      "chunks": 1,
+      "rawKB": 1663.4,
+      "gzipKB": 486.2
+    },
+    "/workspace/:id/canvas": {
+      "chunks": 1,
+      "rawKB": 1663.4,
+      "gzipKB": 486.2
+    }
+  },
+  "chunks": [
+    {
+      "file": "assets/index-iw7Yyz9c.js",
+      "src": "index.html",
+      "rawKB": 1663.4,
+      "gzipKB": 486.2
+    }
+  ],
+  "css": [
+    {
+      "file": "assets/index-DCi1Slh0.css",
+      "rawKB": 138,
+      "gzipKB": 22.2
+    }
+  ]
+}

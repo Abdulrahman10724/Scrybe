@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { groupMessages } from "@/lib/workspace-chat.utils";
+import { groupMessages } from "@/lib/workspace-chat.format";
 import MessageBubble from "@/components/chat/MessageBubble";
 
 export default function MessageList({

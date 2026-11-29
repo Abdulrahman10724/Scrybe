@@ -1,10 +1,10 @@
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { parsePaging, toPage } from "../utils/pagination.util.js";
 import { findUserById } from "../models/user.model.js";
 import { findWorkspaceById, sanitizeWorkspace } from "../models/workspace.model.js";
 import {
-  ensureWorkspaceMemberIndexes,
   findMembersByWorkspace,
   findWorkspaceMember,
   removeMember,
@@ -210,46 +210,49 @@ const canMutateNode = (node, workspaceRole, userId) => {
 };
 
 const canLockNode = (workspaceRole) => workspaceRole === "Lead";
-const listWorkspaceMembers = async (workspaceId, requesterId) => {
-  await ensureWorkspaceMemberIndexes();
+const MEMBER_PAGE = { defaultLimit: 200, maxLimit: 500 };
+
+// Page 0 starts with the (synthesized) owner entry. Member profiles are
+// fetched in one $in query (it was one query per member).
+const listWorkspaceMembers = async (workspaceId, requesterId, query = {}) => {
   await assertWorkspaceAccess(workspaceId, requesterId);
 
-  const members = await findMembersByWorkspace(workspaceId);
+  const paging = parsePaging(query, MEMBER_PAGE);
   const workspace = await findWorkspaceById(workspaceId);
+  const members = await getCollection("workspaceMembers")
+    .find({ workspaceId: new ObjectId(workspaceId) })
+    .sort({ joinedAt: 1, _id: 1 })
+    .skip(paging.offset)
+    .limit(paging.limit + 1)
+    .toArray();
+  const { items, pagination } = toPage(members, paging);
 
-  // Hydrate each member with their user profile
-  const hydratedMembers = await Promise.all(
-    members.map(async (member) => {
-      const user = await findUserById(member.userId.toString());
-      const sanitized = sanitizeWorkspaceMember(member);
-      return {
-        ...sanitized,
-        name: user?.name || "Unknown",
-        email: user?.email || "",
-        avatarUrl: user?.avatarUrl || null,
-      };
-    })
-  );
+  const userIds = [...items.map((member) => member.userId), ...(paging.offset === 0 ? [workspace.ownerId] : [])];
+  const users = await getCollection("users")
+    .find({ _id: { $in: userIds } }, { projection: { name: 1, email: 1, avatarUrl: 1 } })
+    .toArray();
+  const userById = new Map(users.map((user) => [user._id.toString(), user]));
+  const profile = (id) => {
+    const user = userById.get(id.toString());
+    return { name: user?.name || "Unknown", email: user?.email || "", avatarUrl: user?.avatarUrl || null };
+  };
 
-  // Owner entry (not in members collection, synthesized)
-  const ownerUser = await findUserById(workspace.ownerId.toString());
+  const hydrated = items.map((member) => ({ ...sanitizeWorkspaceMember(member), ...profile(member.userId) }));
+  if (paging.offset > 0) return { members: hydrated, pagination };
+
   const ownerEntry = {
     id: `owner-${workspace._id.toString()}`,
     workspaceId: workspace._id.toString(),
     userId: workspace.ownerId.toString(),
     role: "Lead",
     isOwner: true,
-    name: ownerUser?.name || "Unknown",
-    email: ownerUser?.email || "",
-    avatarUrl: ownerUser?.avatarUrl || null,
+    ...profile(workspace.ownerId),
     joinedAt: workspace.createdAt,
   };
-
-  return [ownerEntry, ...hydratedMembers];
+  return { members: [ownerEntry, ...hydrated], pagination };
 };
 
 const changeMemberRole = async (workspaceId, targetUserId, newRole, requesterId) => {
-  await ensureWorkspaceMemberIndexes();
 
   if (!ALLOWED_ROLES.includes(newRole)) {
     const error = new Error(`Invalid role. Allowed roles: ${ALLOWED_ROLES.join(", ")}`);
@@ -278,7 +281,6 @@ const changeMemberRole = async (workspaceId, targetUserId, newRole, requesterId)
 };
 
 const removeWorkspaceMember = async (workspaceId, targetUserId, requesterId) => {
-  await ensureWorkspaceMemberIndexes();
   await assertWorkspaceLead(workspaceId, requesterId);
 
   const workspace = await findWorkspaceById(workspaceId);

@@ -1,7 +1,11 @@
-import apiClient from "./api.service";
+import apiClient, { fetchAllPages } from "./api.service";
 
 export const memberService = {
-  listByWorkspace: (workspaceId) => apiClient.get(`/workspaces/${workspaceId}/members`),
+  listByWorkspace: (workspaceId) =>
+    fetchAllPages(
+      ({ offset }) => apiClient.get(`/workspaces/${workspaceId}/members`, { params: { limit: 500, offset } }),
+      (first, next) => first.data.members.push(...(next.data?.members || [])),
+    ),
   changeRole: (workspaceId, userId, role) =>
     apiClient.patch(`/workspaces/${workspaceId}/members/${userId}/role`, { role }),
   remove: (workspaceId, userId) =>

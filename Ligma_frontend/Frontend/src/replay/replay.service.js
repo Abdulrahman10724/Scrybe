@@ -7,28 +7,18 @@
 // event metadata for the info bar, and mapping event types to human labels.
 // -----------------------------------------------------------------------------
 
-import eventService from "../services/event.service";
-
-// Backend returns events newest-first with a hard cap of 5000 (see Phase 13
-// validation bump). 5000 comfortably covers any real workspace history while
-// staying protective on payload size.
-export const REPLAY_FETCH_LIMIT = 5000;
+import apiClient from "../services/api.service";
 
 /**
- * Fetch the entire immutable event log for a workspace, sorted oldest-first.
- * The replay engine assumes chronological order.
+ * One replay window: GET /workspaces/:id/replay/window.
+ *   { at: N }                 nearest snapshot at/before N + the events after it
+ *   { after: cursor, from }   the events after a cursor (continue forward)
+ * Returns { total, startIndex, baseState, events, nextCursor }.
  */
-export const fetchReplayEvents = async (workspaceId) => {
-  const response = await eventService.getEvents(workspaceId, REPLAY_FETCH_LIMIT);
-  const raw = response?.data?.events || [];
-
-  // Backend sends `createdAt: -1`. Sort ascending on ISO/Date, tie-break on id.
-  return [...raw].sort((a, b) => {
-    const ta = new Date(a.createdAt).getTime();
-    const tb = new Date(b.createdAt).getTime();
-    if (ta !== tb) return ta - tb;
-    return (a.id || "").localeCompare(b.id || "");
-  });
+export const fetchReplayWindow = async (workspaceId, { at, after, from, limit = 500 } = {}) => {
+  const params = after ? { after, from, limit } : { at: at ?? -1, limit };
+  const response = await apiClient.get(`/workspaces/${workspaceId}/replay/window`, { params });
+  return response?.data;
 };
 
 // Human labels for the info bar. Kept in sync with HistoryEventIcon groupings.
@@ -105,8 +95,7 @@ export const formatReplayTimestamp = (iso) => {
 };
 
 export default {
-  REPLAY_FETCH_LIMIT,
-  fetchReplayEvents,
+  fetchReplayWindow,
   getEventLabel,
   getEventAccent,
   percentToIndex,

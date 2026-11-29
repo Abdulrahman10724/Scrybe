@@ -25,7 +25,7 @@ export default function InvitationInboxMenu() {
   // Fetch only when a real-time invitation event arrives via Socket.IO
   useEffect(() => {
     const handleInvitationEvent = () => {
-      dispatch(fetchMyPendingInvitations());
+      dispatch(fetchMyPendingInvitations({ force: true }));
     };
 
     on("invitation:updated", handleInvitationEvent);
@@ -51,7 +51,7 @@ export default function InvitationInboxMenu() {
   };
 
   return (
-    <DropdownMenu onOpenChange={(open) => { if (open) dispatch(fetchMyPendingInvitations()); }}>
+    <DropdownMenu onOpenChange={(open) => { if (open) dispatch(fetchMyPendingInvitations({ force: true })); }}>
       <DropdownMenuTrigger className="relative inline-flex cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-2.5 shadow-sm transition-colors hover:border-[color:var(--accent)] focus:outline-none">
         <Bell className="h-4 w-4 text-[color:var(--text-primary)]" />
         {inbox.length > 0 ? (

@@ -1,5 +1,4 @@
 import {
-  ensureChannelIndexes,
   sanitizeChannel,
   findChannelsByWorkspace,
   findChannelById,
@@ -10,9 +9,6 @@ import {
 } from "../models/channel.model.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess,getWorkspaceRole } from "./member.service.js";
 import { emitWorkspaceEvent } from "../socket/socket.service.js";
-const ensureIndexes = async () => {
-  await ensureChannelIndexes();
-};
 const assertChannelVisible = async (channel, workspaceId, userId) => {
   if (channel.visibility !== "private") return;
   const role = await getWorkspaceRole(workspaceId, userId);
@@ -25,7 +21,6 @@ const assertChannelVisible = async (channel, workspaceId, userId) => {
 };
 
 const listChannels = async (workspaceId, actorId) => {
-  await ensureIndexes();
   await assertWorkspaceAccess(workspaceId, actorId);
   const channels = await findChannelsByWorkspace(workspaceId);
   const role = await getWorkspaceRole(workspaceId, actorId);
@@ -38,7 +33,6 @@ const listChannels = async (workspaceId, actorId) => {
 };
 
 const createChannel = async (workspaceId, actorId, data) => {
-  await ensureIndexes();
   await assertWorkspaceEditAccess(workspaceId, actorId);
   const rawName = String(data.name || "").trim().toLowerCase();
   if (!rawName) {
@@ -78,7 +72,6 @@ const createChannel = async (workspaceId, actorId, data) => {
 };
 
 const deleteChannel = async (workspaceId, channelId, actorId) => {
-  await ensureIndexes();
   await assertWorkspaceEditAccess(workspaceId, actorId);
   const existing = await findChannelById(channelId);
   if (!existing || existing.workspaceId?.toString() !== workspaceId) {
@@ -98,12 +91,11 @@ const deleteChannel = async (workspaceId, channelId, actorId) => {
 };
 
 const seedChannelsForWorkspace = async (workspaceId, ownerId) => {
-  await ensureIndexes();
   await seedDefaultChannels(workspaceId, ownerId);
 };
 
 export {
-  ensureIndexes,
+  
   listChannels,
   createChannel,
   deleteChannel,
@@ -112,7 +104,7 @@ export {
 };
 
 export default {
-  ensureIndexes,
+  
   listChannels,
   createChannel,
   deleteChannel,

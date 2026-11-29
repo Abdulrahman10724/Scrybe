@@ -7,6 +7,8 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BrandLockup } from "../components/ui/BrandMark";
 import { registerUser } from "../redux/authSlice";
+import { warmUpBackend } from "../lib/warmup";
+import { useSlowFlag } from "../hooks/useSlowFlag";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters long"),
@@ -23,6 +25,11 @@ const from = location.state?.from
   ? `${location.state.from.pathname}${location.state.from.search || ""}`
   : null;
   const { loading, isAuthenticated, error } = useSelector((state) => state.auth);
+  // Render can be asleep: ping it on page load, explain a slow sign-up.
+  const slowServer = useSlowFlag(loading, 3000);
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
@@ -161,6 +168,11 @@ const from = location.state?.from
               {loading ? "Creating account…" : "Create account"}
             </button>
           </form>
+          {slowServer && (
+            <p role="status" className="mt-3 text-xs text-center text-[color:var(--foreground-muted)]">
+              Waking up the server… the first request after a quiet period can take up to a minute.
+            </p>
+          )}
 
           <p className="mt-6 text-xs text-center text-[color:var(--foreground-muted)]">
             Already have an account?{" "}

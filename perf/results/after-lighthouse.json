@@ -1,0 +1,22 @@
+{
+  "/": {
+    "performance": 58,
+    "accessibility": 95,
+    "bestPractices": 96,
+    "seo": 91,
+    "fcpMs": 2254,
+    "lcpMs": 4492,
+    "tbtMs": 1014,
+    "cls": 0
+  },
+  "/login": {
+    "performance": 86,
+    "accessibility": 96,
+    "bestPractices": 96,
+    "seo": 82,
+    "fcpMs": 2291,
+    "lcpMs": 3062,
+    "tbtMs": 259,
+    "cls": 0
+  }
+}

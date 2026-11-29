@@ -114,10 +114,15 @@ export default function MembersPage() {
   const isCurrentUserLead =
     isCurrentUserOwner || currentMember?.role === "Lead";
 
+  // Members once per workspace (always fresh on this page); pending
+  // invitations once we know the user is a lead (that flag is derived from
+  // the members list, so the old single effect fetched the members twice).
   useEffect(() => {
-    if (!workspaceId) return;
-    dispatch(fetchWorkspaceMembers(workspaceId));
-    if (isCurrentUserLead) {
+    if (workspaceId) dispatch(fetchWorkspaceMembers({ workspaceId, force: true }));
+  }, [dispatch, workspaceId]);
+
+  useEffect(() => {
+    if (workspaceId && isCurrentUserLead) {
       dispatch(fetchPendingInvitations(workspaceId));
     }
   }, [dispatch, workspaceId, isCurrentUserLead]);

@@ -7,7 +7,6 @@ import { findWorkspaceById, sanitizeWorkspace } from "../models/workspace.model.
 import {
   createInvitationDocument,
   expirePendingInvitations,
-  ensureInvitationIndexes,
   findInvitationByTokenHash,
   findInvitationById,
   findInvitationByWorkspaceAndEmail,
@@ -19,7 +18,6 @@ import {
 } from "../models/invitation.model.js";
 import {
   createWorkspaceMember,
-  ensureWorkspaceMemberIndexes,
   findWorkspaceMember,
 } from "../models/workspace-member.model.js";
 import { ObjectId } from "mongodb";
@@ -72,8 +70,7 @@ const buildPublicInvitation = (invitation, workspace) => ({
   respondedAt: invitation.respondedAt || null,
 });
 
-const createWorkspaceInvitation = async ({ workspaceId, inviterId, inviterName, email, role }) => {  await ensureInvitationIndexes();
-  await ensureWorkspaceMemberIndexes();
+const createWorkspaceInvitation = async ({ workspaceId, inviterId, inviterName, email, role }) => {
 
   const workspace = await assertWorkspaceOwner(workspaceId, inviterId);
   const normalizedEmail = email.trim().toLowerCase();
@@ -143,7 +140,6 @@ return {
 };
 
 const listWorkspaceInvitations = async (workspaceId, userId) => {
-  await ensureInvitationIndexes();
   await expirePendingInvitations();
   await assertWorkspaceOwner(workspaceId, userId);
   const workspace = await findWorkspaceById(workspaceId);
@@ -159,7 +155,6 @@ const listWorkspaceInvitations = async (workspaceId, userId) => {
 };
 
 const listPendingInvitationsForUser = async (email) => {
-  await ensureInvitationIndexes();
   await expirePendingInvitations();
 
   const invitations = await findPendingInvitationsByEmail(email);
@@ -180,7 +175,6 @@ const listPendingInvitationsForUser = async (email) => {
 };
 
 const getInvitationByToken = async (token) => {
-  await ensureInvitationIndexes();
   await expirePendingInvitations();
   const invitation = await findInvitationByTokenHash(toTokenHash(token));
 
@@ -203,8 +197,6 @@ const getInvitationByToken = async (token) => {
 
 const acceptInvitation = async (token, user) => {
   assertVerifiedUser(user);
-  await ensureInvitationIndexes();
-  await ensureWorkspaceMemberIndexes();
   await expirePendingInvitations();
   const invitation = await findInvitationByTokenHash(toTokenHash(token));
 
@@ -257,8 +249,6 @@ const acceptInvitation = async (token, user) => {
 
 const acceptInvitationById = async (invitationId, user) => {
   assertVerifiedUser(user);
-  await ensureInvitationIndexes();
-  await ensureWorkspaceMemberIndexes();
   await expirePendingInvitations();
 
   const invitation = await findInvitationById(invitationId);
@@ -311,7 +301,6 @@ const acceptInvitationById = async (invitationId, user) => {
 };
 
 const rejectInvitation = async (token, user) => {
-  await ensureInvitationIndexes();
   await expirePendingInvitations();
   const invitation = await findInvitationByTokenHash(toTokenHash(token));
 
@@ -344,7 +333,6 @@ const rejectInvitation = async (token, user) => {
 };
 
 const rejectInvitationById = async (invitationId, user) => {
-  await ensureInvitationIndexes();
   await expirePendingInvitations();
 
   const invitation = await findInvitationById(invitationId);
@@ -378,7 +366,6 @@ const rejectInvitationById = async (invitationId, user) => {
 };
 
 const revokeInvitation = async (token, userId) => {
-  await ensureInvitationIndexes();
   await expirePendingInvitations();
   const invitation = await findInvitationByTokenHash(toTokenHash(token));
 
@@ -407,7 +394,6 @@ const revokeInvitation = async (token, userId) => {
 };
 
 const revokeInvitationById = async (workspaceId, invitationId, userId) => {
-  await ensureInvitationIndexes();
   await expirePendingInvitations();
   await assertWorkspaceOwner(workspaceId, userId);
 

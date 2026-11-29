@@ -30,7 +30,7 @@ import ReplayTaskPanel from "./ReplayTaskPanel";
 
 export default function ReplayWorkspace({ onExit }) {
   const dispatch = useDispatch();
-  const { status, error, events } = useSelector(selectReplay);
+  const { status, error, total } = useSelector(selectReplay);
   const [sidebarTab, setSidebarTab] = useState("history"); // history | tasks
 
   // While replay is open we disable native keyboard shortcuts that could reach
@@ -125,7 +125,7 @@ export default function ReplayWorkspace({ onExit }) {
             </div>
           )}
 
-          {status === "ready" && events.length === 0 && (
+          {status === "ready" && total === 0 && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-[color:var(--bg-primary)]/60 backdrop-blur-sm pointer-events-none">
               <div className="flex flex-col items-center gap-2 max-w-sm text-center px-6 py-8 bg-[color:var(--bg-surface)]/90 border border-[color:var(--border)] rounded-2xl shadow-lg pointer-events-auto">
                 <ListTree className="w-8 h-8 text-[color:var(--text-secondary)]" />

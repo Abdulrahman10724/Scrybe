@@ -4,7 +4,8 @@ import { Pencil, Reply, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { formatMessageTime, splitMessageContent } from "@/lib/workspace-chat.utils";
+import { splitMessageContent } from "@/lib/workspace-chat.utils";
+import { formatMessageTime } from "@/lib/workspace-chat.format";
 import { getInitials } from "@/lib/presence-zone.utils";
 
 const ROLE_STYLES = {

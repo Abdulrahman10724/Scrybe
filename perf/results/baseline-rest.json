@@ -1,0 +1,61 @@
+{
+  "duration": 10,
+  "connections": 20,
+  "results": {
+    "list nodes": {
+      "p50": 711.6,
+      "p95": 960.2,
+      "p99": 1231.6,
+      "reqPerSec": 26,
+      "non2xx": 0,
+      "avgResponseKB": 304.9,
+      "mongoCommandsPerRequest": 6.4,
+      "commandsByType": {
+        "find": 1390,
+        "getMore": 273
+      },
+      "serverCpuPercent": 129
+    },
+    "list tasks": {
+      "p50": 595.5,
+      "p95": 820.9,
+      "p99": 831.2,
+      "reqPerSec": 32,
+      "non2xx": 0,
+      "avgResponseKB": 121.2,
+      "mongoCommandsPerRequest": 13.73,
+      "commandsByType": {
+        "find": 1692,
+        "createIndexes": 2380,
+        "getMore": 321
+      },
+      "serverCpuPercent": 123
+    },
+    "list events": {
+      "p50": 367.1,
+      "p95": 499.8,
+      "p99": 623.2,
+      "reqPerSec": 52,
+      "non2xx": 0,
+      "avgResponseKB": 56.9,
+      "mongoCommandsPerRequest": 5.19,
+      "commandsByType": {
+        "find": 2698
+      },
+      "serverCpuPercent": 84
+    },
+    "list workspaces": {
+      "p50": 115.4,
+      "p95": 168.2,
+      "p99": 272.8,
+      "reqPerSec": 164,
+      "non2xx": 0,
+      "avgResponseKB": 1.4,
+      "mongoCommandsPerRequest": 4.04,
+      "commandsByType": {
+        "find": 6601
+      },
+      "serverCpuPercent": 107
+    }
+  }
+}
