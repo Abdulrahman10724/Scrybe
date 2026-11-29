@@ -30,6 +30,7 @@ cd ../Ligma_frontend/Frontend && npm install
 | `node rest-bench.mjs --json results/<p>-rest.json` | autocannon p50/p95/p99, req/s, response size and MongoDB commands per request for list nodes / tasks / events / workspaces. |
 | `node socket-bench.mjs --json results/<p>-socket.json` | 20 socket.io clients × (drag + cursor) at 30 Hz for 30 s: relay latency, delivery, server CPU, MongoDB commands/s by type. |
 | `node canvas-fps.mjs --json results/<p>-fps.json` | Canvas FPS with 500 nodes in Chrome while zooming, panning and dragging a node. |
+| `node fetch-count.mjs --json results/<p>-fetches.json [--frontend <dir>]` | API requests per page while clicking login → dashboard → workspace → canvas → tasks → chat → members → history → canvas on a production build. `--frontend` measures another checkout (the baseline used a `git worktree` of `main` with this checkout's `node_modules` linked in). |
 | `node report.mjs --prefix <p>` / `--compare` | Markdown table for one run / before-after table. |
 
 `<p>` is `baseline` or `after`. All servers are started by the scripts

@@ -1,0 +1,583 @@
+{
+  "totalJs": {
+    "rawKB": 1725.6,
+    "gzipKB": 543.8,
+    "chunks": 90
+  },
+  "routes": {
+    "/": {
+      "chunks": 18,
+      "rawKB": 555.8,
+      "gzipKB": 178.8
+    },
+    "/login": {
+      "chunks": 13,
+      "rawKB": 490.7,
+      "gzipKB": 154.9
+    },
+    "/dashboard": {
+      "chunks": 35,
+      "rawKB": 874.1,
+      "gzipKB": 285.5
+    },
+    "/workspace/:id/canvas": {
+      "chunks": 48,
+      "rawKB": 1262.7,
+      "gzipKB": 397.9
+    }
+  },
+  "chunks": [
+    {
+      "file": "assets/vendor-konva-BHQoofvn.js",
+      "src": "vendor-konva",
+      "rawKB": 299.3,
+      "gzipKB": 90.2
+    },
+    {
+      "file": "assets/vendor-react-76dxx4vu.js",
+      "src": "vendor-react",
+      "rawKB": 227.2,
+      "gzipKB": 71.9
+    },
+    {
+      "file": "assets/vendor-motion-CoAJ6f59.js",
+      "src": "vendor-motion",
+      "rawKB": 131.1,
+      "gzipKB": 42.6
+    },
+    {
+      "file": "assets/TaskBoardPage-B_vTe10V.js",
+      "src": "src/pages/TaskBoardPage.jsx",
+      "rawKB": 100.5,
+      "gzipKB": 27.9
+    },
+    {
+      "file": "assets/CanvasPage-CrndQ7Bz.js",
+      "src": "src/pages/CanvasPage.jsx",
+      "rawKB": 96.9,
+      "gzipKB": 28.2
+    },
+    {
+      "file": "assets/index-CEnUIbDG.js",
+      "src": "index.html",
+      "rawKB": 86.6,
+      "gzipKB": 23.1
+    },
+    {
+      "file": "assets/zod-CQpFyeQO.js",
+      "src": "zod",
+      "rawKB": 86.6,
+      "gzipKB": 25.6
+    },
+    {
+      "file": "assets/vendor-date-DQW-ku9y.js",
+      "src": "vendor-date",
+      "rawKB": 71,
+      "gzipKB": 20.9
+    },
+    {
+      "file": "assets/ChatStates-PvD2EOTP.js",
+      "src": "ChatStates",
+      "rawKB": 55.8,
+      "gzipKB": 17
+    },
+    {
+      "file": "assets/HistoryPage-OULyZcE_.js",
+      "src": "src/pages/HistoryPage.jsx",
+      "rawKB": 52.3,
+      "gzipKB": 13.3
+    },
+    {
+      "file": "assets/useScrollLock-l2vk1GYM.js",
+      "src": "useScrollLock",
+      "rawKB": 47.5,
+      "gzipKB": 16.2
+    },
+    {
+      "file": "assets/api.service-B1WoSD1M.js",
+      "src": "api.service",
+      "rawKB": 45.3,
+      "gzipKB": 17.1
+    },
+    {
+      "file": "assets/vendor-socket-DD-aoNjP.js",
+      "src": "vendor-socket",
+      "rawKB": 40.2,
+      "gzipKB": 12.4
+    },
+    {
+      "file": "assets/usePositioner-DvPk6FU2.js",
+      "src": "usePositioner",
+      "rawKB": 36.7,
+      "gzipKB": 13.3
+    },
+    {
+      "file": "assets/dropdown-menu-MlmRVPr_.js",
+      "src": "dropdown-menu",
+      "rawKB": 36.6,
+      "gzipKB": 12.4
+    },
+    {
+      "file": "assets/utils-C6hMaXqY.js",
+      "src": "utils",
+      "rawKB": 35.6,
+      "gzipKB": 11.9
+    },
+    {
+      "file": "assets/vendor-redux-CZzSazeB.js",
+      "src": "vendor-redux",
+      "rawKB": 31.2,
+      "gzipKB": 11.6
+    },
+    {
+      "file": "assets/LandingPage-p4t7Pwrw.js",
+      "src": "src/pages/LandingPage.jsx",
+      "rawKB": 21.1,
+      "gzipKB": 6.2
+    },
+    {
+      "file": "assets/DashboardPage-BipHDAdD.js",
+      "src": "src/pages/DashboardPage.jsx",
+      "rawKB": 18.7,
+      "gzipKB": 5.8
+    },
+    {
+      "file": "assets/WorkspacePage-mO4otvot.js",
+      "src": "src/pages/WorkspacePage.jsx",
+      "rawKB": 11.2,
+      "gzipKB": 3.3
+    },
+    {
+      "file": "assets/FeatureGrid-IGLfDuy0.js",
+      "src": "src/components/landing/FeatureGrid.jsx",
+      "rawKB": 10.8,
+      "gzipKB": 3.4
+    },
+    {
+      "file": "assets/MembersPage-BQCiyWcA.js",
+      "src": "src/pages/MembersPage.jsx",
+      "rawKB": 10.1,
+      "gzipKB": 2.8
+    },
+    {
+      "file": "assets/ArrowNode-BjCNSh3U.js",
+      "src": "ArrowNode",
+      "rawKB": 10,
+      "gzipKB": 2.3
+    },
+    {
+      "file": "assets/TimeTravelSection-Dwwd_Rw2.js",
+      "src": "src/components/landing/TimeTravelSection.jsx",
+      "rawKB": 9.9,
+      "gzipKB": 3.2
+    },
+    {
+      "file": "assets/SettingsPage-BmDCWDuV.js",
+      "src": "src/pages/SettingsPage.jsx",
+      "rawKB": 9.8,
+      "gzipKB": 2.8
+    },
+    {
+      "file": "assets/dialog-DhsnAvIm.js",
+      "src": "dialog",
+      "rawKB": 9.7,
+      "gzipKB": 3.6
+    },
+    {
+      "file": "assets/ChatPage-BSOFLwjv.js",
+      "src": "src/pages/ChatPage.jsx",
+      "rawKB": 9.5,
+      "gzipKB": 3.5
+    },
+    {
+      "file": "assets/VerifyRequiredPage-dG9R0bqa.js",
+      "src": "src/pages/VerifyRequiredPage.jsx",
+      "rawKB": 9,
+      "gzipKB": 3
+    },
+    {
+      "file": "assets/HowItWorksSection-CqqK42XM.js",
+      "src": "src/components/landing/HowItWorksSection.jsx",
+      "rawKB": 8.1,
+      "gzipKB": 2.9
+    },
+    {
+      "file": "assets/InvitationInboxMenu-CY3gKcEf.js",
+      "src": "InvitationInboxMenu",
+      "rawKB": 7.9,
+      "gzipKB": 2.8
+    },
+    {
+      "file": "assets/VerifyEmailPage-DaF2-dtS.js",
+      "src": "src/pages/VerifyEmailPage.jsx",
+      "rawKB": 7.7,
+      "gzipKB": 2.8
+    },
+    {
+      "file": "assets/RegisterPage-CIn_XYha.js",
+      "src": "src/pages/RegisterPage.jsx",
+      "rawKB": 7.4,
+      "gzipKB": 2.4
+    },
+    {
+      "file": "assets/LoginPage-DXmQYXyM.js",
+      "src": "src/pages/LoginPage.jsx",
+      "rawKB": 7.2,
+      "gzipKB": 2.3
+    },
+    {
+      "file": "assets/CursorTrail-D4fG67-y.js",
+      "src": "CursorTrail",
+      "rawKB": 5.4,
+      "gzipKB": 2.2
+    },
+    {
+      "file": "assets/ResetPasswordPage-BcTPqN6z.js",
+      "src": "src/pages/ResetPasswordPage.jsx",
+      "rawKB": 5.4,
+      "gzipKB": 2
+    },
+    {
+      "file": "assets/RBACSection-CmoWHem7.js",
+      "src": "src/components/landing/RBACSection.jsx",
+      "rawKB": 5.3,
+      "gzipKB": 2
+    },
+    {
+      "file": "assets/AcceptInvitationPage-BJdejhpn.js",
+      "src": "src/pages/AcceptInvitationPage.jsx",
+      "rawKB": 5.2,
+      "gzipKB": 1.7
+    },
+    {
+      "file": "assets/input-BtVxtget.js",
+      "src": "input",
+      "rawKB": 4.6,
+      "gzipKB": 2.1
+    },
+    {
+      "file": "assets/FinalCTASection-CA-HOv_4.js",
+      "src": "src/components/landing/FinalCTASection.jsx",
+      "rawKB": 4.2,
+      "gzipKB": 1.9
+    },
+    {
+      "file": "assets/InviteMemberDialog-WrEAS3ex.js",
+      "src": "InviteMemberDialog",
+      "rawKB": 3.9,
+      "gzipKB": 1.6
+    },
+    {
+      "file": "assets/BrandMark-B0PWPhQJ.js",
+      "src": "BrandMark",
+      "rawKB": 3.3,
+      "gzipKB": 1.3
+    },
+    {
+      "file": "assets/ForgotPasswordPage-XyxFsJ0r.js",
+      "src": "src/pages/ForgotPasswordPage.jsx",
+      "rawKB": 3.1,
+      "gzipKB": 1.3
+    },
+    {
+      "file": "assets/useTriggerFocusGuards-DH4R6R1l.js",
+      "src": "useTriggerFocusGuards",
+      "rawKB": 3.1,
+      "gzipKB": 1.5
+    },
+    {
+      "file": "assets/auth-form.styles-CVRy9Ic3.js",
+      "src": "auth-form.styles",
+      "rawKB": 2.9,
+      "gzipKB": 1
+    },
+    {
+      "file": "assets/HideWorkspaceDialog-CV9tGxP_.js",
+      "src": "HideWorkspaceDialog",
+      "rawKB": 2.9,
+      "gzipKB": 1.1
+    },
+    {
+      "file": "assets/PresenceStrip-TRWrH4x3.js",
+      "src": "src/components/landing/PresenceStrip.jsx",
+      "rawKB": 2.9,
+      "gzipKB": 1.2
+    },
+    {
+      "file": "assets/button-Br_HCcLa.js",
+      "src": "button",
+      "rawKB": 2.8,
+      "gzipKB": 1.2
+    },
+    {
+      "file": "assets/StatsSection-Dua4ojEB.js",
+      "src": "src/components/landing/StatsSection.jsx",
+      "rawKB": 2.7,
+      "gzipKB": 1.2
+    },
+    {
+      "file": "assets/useFocus-DH30dyyT.js",
+      "src": "useFocus",
+      "rawKB": 1.9,
+      "gzipKB": 0.9
+    },
+    {
+      "file": "assets/useSocket-BtTCptHN.js",
+      "src": "useSocket",
+      "rawKB": 1.9,
+      "gzipKB": 0.9
+    },
+    {
+      "file": "assets/ThemeToggle-C9TBVndZ.js",
+      "src": "ThemeToggle",
+      "rawKB": 1.8,
+      "gzipKB": 0.9
+    },
+    {
+      "file": "assets/createLucideIcon-B3bYkTo0.js",
+      "src": "createLucideIcon",
+      "rawKB": 1.4,
+      "gzipKB": 0.8
+    },
+    {
+      "file": "assets/rolldown-runtime-CNC7AqOf.js",
+      "src": "rolldown-runtime",
+      "rawKB": 0.9,
+      "gzipKB": 0.5
+    },
+    {
+      "file": "assets/textarea-D8PPZ2Le.js",
+      "src": "textarea",
+      "rawKB": 0.8,
+      "gzipKB": 0.4
+    },
+    {
+      "file": "assets/section-activity-Cp77IR78.js",
+      "src": "section-activity",
+      "rawKB": 0.6,
+      "gzipKB": 0.4
+    },
+    {
+      "file": "assets/cpu-BC8vSfk1.js",
+      "src": "cpu",
+      "rawKB": 0.6,
+      "gzipKB": 0.3
+    },
+    {
+      "file": "assets/sun-DoKSCtPN.js",
+      "src": "sun",
+      "rawKB": 0.6,
+      "gzipKB": 0.3
+    },
+    {
+      "file": "assets/pencil-DGt5xM-5.js",
+      "src": "pencil",
+      "rawKB": 0.6,
+      "gzipKB": 0.4
+    },
+    {
+      "file": "assets/square-check-big-BJvihVsu.js",
+      "src": "square-check-big",
+      "rawKB": 0.6,
+      "gzipKB": 0.3
+    },
+    {
+      "file": "assets/sparkles-D5wvz58d.js",
+      "src": "sparkles",
+      "rawKB": 0.5,
+      "gzipKB": 0.3
+    },
+    {
+      "file": "assets/rotate-ccw-CsazhRgT.js",
+      "src": "rotate-ccw",
+      "rawKB": 0.5,
+      "gzipKB": 0.3
+    },
+    {
+      "file": "assets/eye-off-CtgvpO4m.js",
+      "src": "eye-off",
+      "rawKB": 0.4,
+      "gzipKB": 0.3
+    },
+    {
+      "file": "assets/LandingFooter-CHoi-edK.js",
+      "src": "src/components/landing/LandingFooter.jsx",
+      "rawKB": 0.4,
+      "gzipKB": 0.3
+    },
+    {
+      "file": "assets/trash-2-DD-JznIq.js",
+      "src": "trash-2",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/refresh-cw-DAkXiIGk.js",
+      "src": "refresh-cw",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/users-ByHHiAxT.js",
+      "src": "users",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/useSlowFlag-BkiRg_F9.js",
+      "src": "useSlowFlag",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/mail-check-CSNzL9_h.js",
+      "src": "mail-check",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/sticky-note-BV_nIFMV.js",
+      "src": "sticky-note",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/shield-BdkOhxyJ.js",
+      "src": "shield",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/triangle-alert-BXgq6VZg.js",
+      "src": "triangle-alert",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/zap-8mJCH-T6.js",
+      "src": "zap",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/eye-BQdoQmlp.js",
+      "src": "eye",
+      "rawKB": 0.3,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/history-DGMY0a_2.js",
+      "src": "history",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/message-square-Dka-RIue.js",
+      "src": "message-square",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/mail-hPbKTefE.js",
+      "src": "mail",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/lock-open-CaGXqCAu.js",
+      "src": "lock-open",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/lock-B-4-V9ku.js",
+      "src": "lock",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/minus-Dl2oDxrq.js",
+      "src": "minus",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/menu-CbRWoEhr.js",
+      "src": "menu",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/search-CYjC99ae.js",
+      "src": "search",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/clock-FMd5gE7l.js",
+      "src": "clock",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/arrow-left-C-1EM7LV.js",
+      "src": "arrow-left",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/arrow-right-D7dg0cLs.js",
+      "src": "arrow-right",
+      "rawKB": 0.2,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/x-2xijuvKb.js",
+      "src": "x",
+      "rawKB": 0.2,
+      "gzipKB": 0.1
+    },
+    {
+      "file": "assets/plus-7XqVwpU6.js",
+      "src": "plus",
+      "rawKB": 0.1,
+      "gzipKB": 0.1
+    },
+    {
+      "file": "assets/warmup-BRapsoL3.js",
+      "src": "warmup",
+      "rawKB": 0.1,
+      "gzipKB": 0.1
+    },
+    {
+      "file": "assets/loader-circle-BT6VM6eb.js",
+      "src": "loader-circle",
+      "rawKB": 0.1,
+      "gzipKB": 0.2
+    },
+    {
+      "file": "assets/chevron-down-DPEh-nZJ.js",
+      "src": "chevron-down",
+      "rawKB": 0.1,
+      "gzipKB": 0.1
+    },
+    {
+      "file": "assets/check-CHbbDSSS.js",
+      "src": "check",
+      "rawKB": 0.1,
+      "gzipKB": 0.1
+    }
+  ],
+  "css": [
+    {
+      "file": "assets/vendor-date-Chw94eNX.css",
+      "rawKB": 7.8,
+      "gzipKB": 1.6
+    },
+    {
+      "file": "assets/index-o94JzL8O.css",
+      "rawKB": 130.6,
+      "gzipKB": 21
+    }
+  ]
+}

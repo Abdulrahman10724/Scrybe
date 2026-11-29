@@ -67,6 +67,14 @@ const metrics = (prefix) => {
       }
     }
   }
+  const fetches = load(prefix, "fetches");
+  if (fetches) {
+    rows.push(["API requests, full click-through (after login)", fetches.total]);
+    for (const [step, endpoints] of Object.entries(fetches.byStep)) {
+      if (step === "login") continue;
+      rows.push([`API requests: ${step}`, Object.values(endpoints).reduce((a, b) => a + b, 0)]);
+    }
+  }
   return rows;
 };
 
