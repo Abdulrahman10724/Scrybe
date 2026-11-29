@@ -33,6 +33,7 @@ const initialState = {
   events: [], // loaded window, oldest -> newest
   baseState: createEmptyReplayState(), // state at windowStart - 1
   nextCursor: null, // continue after the window's last event
+  pendingTarget: null, // target of the latest window load (fast scrubbing)
 
   index: -1,
   speed: 1,
@@ -77,16 +78,33 @@ const loadNextWindow = createAsyncThunk("replay/loadNextWindow", async (_, { get
   }
 });
 
+// Each seek gets a number; a seek still walking forward (below) stops as soon
+// as a newer seek starts.
+let seekGeneration = 0;
+
 export const seekToIndex = (rawTarget) => async (dispatch, getState) => {
   const replay = getState().replay;
   if (replay.status !== "ready") return;
   const target = clampTarget(replay, rawTarget);
   if (target === replay.index) return;
+  const generation = ++seekGeneration;
   if (inWindow(replay, target)) {
     dispatch(replaySlice.actions.seekInWindow(target));
     return;
   }
   await dispatch(loadWindowAt(target));
+  // Snapshots are built in the background (and by the backfill script for
+  // older workspaces). Until they exist, the window for a far target starts
+  // too early and ends before it: continue window by window from there.
+  for (let guard = 0; guard < 1000; guard += 1) {
+    const current = getState().replay;
+    if (generation !== seekGeneration || current.loadingWindow) return;
+    if (current.index >= target || !current.nextCursor || current.index !== windowEnd(current)) return;
+    const loaded = await dispatch(loadNextWindow());
+    if (!loadNextWindow.fulfilled.match(loaded) || generation !== seekGeneration) return;
+    const next = getState().replay;
+    dispatch(replaySlice.actions.seekInWindow(Math.min(target, windowEnd(next))));
+  }
 };
 
 export const stepForward = () => async (dispatch, getState) => {
