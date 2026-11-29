@@ -5,10 +5,10 @@ import usePresenceZones from "../usePresenceZones";
 import useSocket from "../useSocket";
 import { useState, useRef, useCallback, useMemo } from "react";
 import {
+  applyNodeUpdatesLocally,
   selectCanvasNodeEntities,
-  updateNodePositionLocally,
-  updateNodeDataLocally,
 } from "../../redux/canvasSlice";
+import { mergeNodeUpdates } from "../../lib/realtime/frame-batcher";
 
 export default function useCanvasState() {
   const { id: workspaceId } = useParams();
@@ -102,7 +102,6 @@ export default function useCanvasState() {
 
   const clipboardNodeRef = useRef(null);
 
-  const dragEmitRef = useRef(0);
 
   const pendingNodeUpdatesRef = useRef({}); // nodeId -> { x, y, dataPatch }
 
@@ -114,16 +113,16 @@ export default function useCanvasState() {
     updateRafRef.current = null;
     const pending = pendingNodeUpdatesRef.current;
     pendingNodeUpdatesRef.current = {};
-    Object.entries(pending).forEach(([nodeId, update]) => {
-      if (update.x !== undefined && update.y !== undefined) {
-        dispatch(
-          updateNodePositionLocally({ nodeId, x: update.x, y: update.y }),
-        );
-      }
-      if (update.dataPatch) {
-        dispatch(updateNodeDataLocally({ nodeId, patch: update.dataPatch }));
-      }
-    });
+    // One store update per frame for every node changed in it.
+    const updates = mergeNodeUpdates(
+      Object.entries(pending).map(([nodeId, update]) => ({
+        nodeId,
+        x: update.x,
+        y: update.y,
+        patch: update.dataPatch,
+      })),
+    );
+    if (updates.length) dispatch(applyNodeUpdatesLocally(updates));
   }, [dispatch]);
 
   const scheduleNodeUpdate = useCallback(
@@ -168,7 +167,6 @@ export default function useCanvasState() {
   const arrowDraftRef = useRef(null); // mutable {start, end}
 
   // const resizeEmitRef = useRef(0);
-  const cursorEmitRef = useRef(0);
 
   const textEmitTimerRef = useRef(null);
 
@@ -194,7 +192,6 @@ export default function useCanvasState() {
 
 const lastNodeClickRef = useRef({ id: null, t: 0 });
 
-  const transformEmitTimersRef = useRef({});
 
   const latestNodesRef = useRef(nodesMap);
 
@@ -283,7 +280,6 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     setFocusedNodeId,
     colorTimersRef,
     clipboardNodeRef,
-    dragEmitRef,
     pendingNodeUpdatesRef,
     updateRafRef,
     inspectorMin,
@@ -304,7 +300,6 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     arrowShapeRef,
     creationDraftRef,
     arrowDraftRef,
-    cursorEmitRef,
     textEmitTimerRef,
     pendingTextValueRef,
     dragInFlightRef,
@@ -316,7 +311,6 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     lastTouchRef,
     lastPinchRef,
     lastNodeClickRef,
-    transformEmitTimersRef,
     latestNodesRef,
     colorEmitTimersRef,
     savingTextRef,

@@ -3,6 +3,7 @@ import { computeNodePermissions } from "../useNodePermissions";
 import { MIN_DIMENSIONS, DEFAULT_NODE_DATA, snapArrowVector } from "../../components/canvas/canvasConfig";
 import { updateNodeDataLocally, updateCanvasNode, updateNodePositionLocally } from "../../redux/canvasSlice";
 import { toast } from "sonner";
+import { useEmitThrottle } from "../useEmitThrottle";
 
 export default function useNodeTransform(ctx) {
   const {
@@ -13,10 +14,12 @@ export default function useNodeTransform(ctx) {
     workspaceRole,
     currentUser,
     scheduleNodeUpdate,
-    transformEmitTimersRef,
     pendingNodeUpdatesRef,
     isShiftPressed,
   } = ctx;
+
+  // Resize broadcasts: ~30 Hz per node while resizing, then the final size.
+  const resizeEmits = useEmitThrottle(emit, "canvas:resize");
 
   const handleNodeTransform = useCallback(
     (nodeId, target) => {
@@ -84,20 +87,15 @@ export default function useNodeTransform(ctx) {
         dataPatch: nextData,
       });
 
-      // Throttle the broadcast so we don't flood the socket every frame
-      if (transformEmitTimersRef.current[nodeId]) return;
-      transformEmitTimersRef.current[nodeId] = setTimeout(() => {
-        emit("canvas:resize", {
-          workspaceId,
-          nodeId,
-          x: Math.round(target.x()),
-          y: Math.round(target.y()),
-          data: nextData,
-        });
-        delete transformEmitTimersRef.current[nodeId];
-      }, 50); // ~20fps cap
+      resizeEmits.push(nodeId, {
+        workspaceId,
+        nodeId,
+        x: Math.round(target.x()),
+        y: Math.round(target.y()),
+        data: nextData,
+      });
     },
-    [dispatch, emit, nodesMap, workspaceId, workspaceRole, currentUser?.id, transformEmitTimersRef],
+    [nodesMap, workspaceId, workspaceRole, currentUser?.id, resizeEmits, scheduleNodeUpdate],
   );
 
   const handleNodeTransformEnd = useCallback(
@@ -173,7 +171,7 @@ export default function useNodeTransform(ctx) {
         }),
       );
 
-      emit("canvas:resize", {
+      resizeEmits.final(nodeId, {
         workspaceId,
         nodeId,
         x: Math.round(target.x()),
@@ -185,7 +183,7 @@ export default function useNodeTransform(ctx) {
         toast.error(result.payload || "Failed to update node");
       }
     },
-    [dispatch, emit, nodesMap, workspaceId, workspaceRole, currentUser?.id, pendingNodeUpdatesRef],
+    [dispatch, resizeEmits, nodesMap, workspaceId, workspaceRole, currentUser?.id, pendingNodeUpdatesRef],
   );
 
   const handleArrowEndpointDragMove = useCallback(

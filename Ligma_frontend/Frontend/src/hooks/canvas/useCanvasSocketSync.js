@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { upsertNodeLocally, removeNodeLocally, updateNodePositionLocally, updateNodeDataLocally } from "../../redux/canvasSlice";
+import { applyNodeUpdatesLocally, upsertNodeLocally, removeNodeLocally } from "../../redux/canvasSlice";
+import { createFrameBatcher, mergeNodeUpdates } from "../../lib/realtime/frame-batcher";
 import { NODE_TEXT_KEYS } from "../../components/canvas/canvasConfig";
 
 export default function useCanvasSocketSync(ctx) {
@@ -21,6 +22,19 @@ export default function useCanvasSocketSync(ctx) {
   } = ctx;
 
   useEffect(() => {
+    // Remote drag/resize/data/text updates are applied in one store update
+    // per animation frame; remote cursors in one state update per frame.
+    const nodeUpdates = createFrameBatcher((updates) => {
+      dispatch(applyNodeUpdatesLocally(mergeNodeUpdates(updates)));
+    });
+    const cursorUpdates = createFrameBatcher((cursors) => {
+      setRemoteCursors((previous) => {
+        const next = { ...previous };
+        for (const cursor of cursors) next[cursor.userId] = cursor;
+        return next;
+      });
+    });
+
     const handleNodeCreated = (payload) => {
       if (
         payload?.workspaceId !== workspaceId ||
@@ -28,6 +42,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.node) {
+        nodeUpdates.flush();
         dispatch(upsertNodeLocally(payload.node));
       }
     };
@@ -39,6 +54,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.node) {
+        nodeUpdates.flush();
         dispatch(upsertNodeLocally(payload.node));
       }
     };
@@ -50,6 +66,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.node) {
+        nodeUpdates.flush();
         dispatch(upsertNodeLocally(payload.node));
       }
     };
@@ -61,6 +78,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.node) {
+        nodeUpdates.flush();
         dispatch(upsertNodeLocally(payload.node));
       }
     };
@@ -72,6 +90,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.node) {
+        nodeUpdates.flush();
         dispatch(upsertNodeLocally(payload.node));
       }
     };
@@ -83,6 +102,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.nodeId) {
+        nodeUpdates.flush();
         dispatch(removeNodeLocally(payload.nodeId));
       }
     };
@@ -98,13 +118,7 @@ export default function useCanvasSocketSync(ctx) {
         typeof payload?.x === "number" &&
         typeof payload?.y === "number"
       ) {
-        dispatch(
-          updateNodePositionLocally({
-            nodeId: payload.nodeId,
-            x: payload.x,
-            y: payload.y,
-          }),
-        );
+        nodeUpdates.push({ nodeId: payload.nodeId, x: payload.x, y: payload.y });
       }
     };
 
@@ -118,12 +132,7 @@ export default function useCanvasSocketSync(ctx) {
         const node = latestNodesRef.current[payload.nodeId];
         if (!node) return;
         const textKey = NODE_TEXT_KEYS[node.type];
-        dispatch(
-          updateNodeDataLocally({
-            nodeId: payload.nodeId,
-            patch: { [textKey]: payload.value },
-          }),
-        );
+        nodeUpdates.push({ nodeId: payload.nodeId, patch: { [textKey]: payload.value } });
 
         // Collaborative live-sync: if we are ALSO currently editing this exact
         // node, mirror the incoming keystroke into our own textarea so both
@@ -141,19 +150,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.nodeId) {
-        dispatch(
-          updateNodePositionLocally({
-            nodeId: payload.nodeId,
-            x: payload.x,
-            y: payload.y,
-          }),
-        );
-        dispatch(
-          updateNodeDataLocally({
-            nodeId: payload.nodeId,
-            patch: payload.data || {},
-          }),
-        );
+        nodeUpdates.push({ nodeId: payload.nodeId, x: payload.x, y: payload.y, patch: payload.data || {} });
       }
     };
 
@@ -172,12 +169,7 @@ export default function useCanvasSocketSync(ctx) {
       )
         return;
       if (payload?.nodeId && payload?.patch) {
-        dispatch(
-          updateNodeDataLocally({
-            nodeId: payload.nodeId,
-            patch: payload.patch,
-          }),
-        );
+        nodeUpdates.push({ nodeId: payload.nodeId, patch: payload.patch });
       }
     };
 
@@ -190,10 +182,7 @@ export default function useCanvasSocketSync(ctx) {
       if (typeof payload?.x !== "number" || typeof payload?.y !== "number")
         return;
 
-      setRemoteCursors((previous) => ({
-        ...previous,
-        [payload.userId]: payload,
-      }));
+      cursorUpdates.push(payload);
     };
 
     on("canvas:node-created", handleNodeCreated);
@@ -259,6 +248,8 @@ export default function useCanvasSocketSync(ctx) {
       off("canvas:draft", handleRemoteDraft);
       off("canvas:data", handleNodeData);
       off("workspace:cursor", handleCursor);
+      nodeUpdates.cancel();
+      cursorUpdates.cancel();
     };
     // emitWithAck is recreated every render; the listeners only need it once.
     // eslint-disable-next-line react-hooks/exhaustive-deps

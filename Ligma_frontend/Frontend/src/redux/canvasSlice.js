@@ -116,6 +116,19 @@ const canvasSlice = createSlice({
         node.data = { ...(node.data || {}), ...patch };
       }
     },
+    // Many local/remote position and data updates in one store update
+    // (one per animation frame): [{ nodeId, x?, y?, patch? }].
+    applyNodeUpdatesLocally(state, action) {
+      for (const { nodeId, x, y, patch } of action.payload || []) {
+        const node = state.entities[nodeId];
+        if (!node) continue;
+        if (typeof x === "number" && typeof y === "number") {
+          node.x = x;
+          node.y = y;
+        }
+        if (patch) node.data = { ...(node.data || {}), ...patch };
+      }
+    },
     upsertNodeLocally(state, action) {
       const node = action.payload;
       if (!node?.id) return;
@@ -197,6 +210,7 @@ const canvasSlice = createSlice({
 });
 
 export const {
+  applyNodeUpdatesLocally,
   updateNodePositionLocally,
   updateNodeDataLocally,
   upsertNodeLocally,

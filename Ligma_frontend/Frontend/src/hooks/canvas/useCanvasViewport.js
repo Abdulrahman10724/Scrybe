@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { buildGridLines, getCanvasGridColor } from "../../components/canvas/canvasConfig";
+import { useEmitThrottle } from "../useEmitThrottle";
 
 export default function useCanvasViewport(ctx) {
   const {
     emit,
     workspaceId,
-    cursorEmitRef,
     setIsDarkMode,
     containerRef,
     setDimensions,
@@ -51,25 +51,22 @@ export default function useCanvasViewport(ctx) {
     [],
   );
 
+  // Own cursor: ~30 Hz, latest position wins.
+  const cursorEmits = useEmitThrottle(emit, "workspace:cursor");
+
   const emitCursorPosition = useCallback(
     (point) => {
       if (!workspaceId || !emit || !point) {
         return;
       }
 
-      const now = Date.now();
-      if (now - cursorEmitRef.current < 120) {
-        return;
-      }
-
-      cursorEmitRef.current = now;
-      emit("workspace:cursor", {
+      cursorEmits.push("cursor", {
         workspaceId,
         x: Math.round(point.x),
         y: Math.round(point.y),
       });
     },
-    [emit, workspaceId, cursorEmitRef],
+    [emit, workspaceId, cursorEmits],
   );
 
 

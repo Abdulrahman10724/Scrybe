@@ -3,6 +3,7 @@ import { computeNodePermissions } from "../useNodePermissions";
 import { updateCanvasNode, updateNodePositionLocally } from "../../redux/canvasSlice";
 import { toast } from "sonner";
 import { dropFromDragLayer, liftToDragLayer } from "../../lib/canvas/drag-layer";
+import { useEmitThrottle } from "../useEmitThrottle";
 
 export default function useNodeDrag(ctx) {
   const {
@@ -21,7 +22,6 @@ export default function useNodeDrag(ctx) {
     stageRef,
     pendingNodeUpdatesRef,
     scheduleNodeUpdate,
-    dragEmitRef,
     lastNodeClickRef,
     editingNodeId,
     setSelectedNodeIds,
@@ -29,6 +29,9 @@ export default function useNodeDrag(ctx) {
     setDraggingNodeId,
     dragLayerRef,
   } = ctx;
+
+  // Drag broadcasts: ~30 Hz per node while moving, then the final position.
+  const dragEmits = useEmitThrottle(emit, "canvas:drag");
 
   const sendDragUpdate = useCallback(
     async (nodeId, x, y, parentNodeId) => {
@@ -99,7 +102,7 @@ export default function useNodeDrag(ctx) {
 
       delete pendingNodeUpdatesRef.current[nodeId];
       dispatch(updateNodePositionLocally({ nodeId, x, y }));
-      emit("canvas:drag", {
+      dragEmits.final(nodeId, {
         workspaceId,
         nodeId,
         x: Math.round(x),
@@ -145,8 +148,8 @@ export default function useNodeDrag(ctx) {
     },
     [
       activeTool,
+      dragEmits,
       dispatch,
-      emit,
       getNodeBounds,
       nodes,
       nodesMap,
@@ -195,24 +198,19 @@ export default function useNodeDrag(ctx) {
         });
       }
 
-      const now = Date.now();
-      if (now - dragEmitRef.current > 80) {
-        dragEmitRef.current = now;
-        emit("canvas:drag", {
-          workspaceId,
-          nodeId,
-          x: Math.round(x),
-          y: Math.round(y),
-        });
-      }
+      dragEmits.push(nodeId, {
+        workspaceId,
+        nodeId,
+        x: Math.round(x),
+        y: Math.round(y),
+      });
     },
     [
-      emit,
       nodes,
       nodesMap,
       workspaceId,
       workspaceRole,
-      currentUser?.id, dragEmitRef, draggingNodeRef, stageRef, setDraggingNodeId, dragLayerRef, scheduleNodeUpdate],
+      currentUser?.id, dragEmits, draggingNodeRef, stageRef, setDraggingNodeId, dragLayerRef, scheduleNodeUpdate],
   );
 
   const handleNodeClick = useCallback(
