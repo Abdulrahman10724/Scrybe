@@ -8,12 +8,12 @@
 //    wheel zoom, stage pan (drag on empty canvas) and dragging one node.
 //
 // Usage: node canvas-fps.mjs [--seconds 4] [--headed] [--json out.json]
-import { execSync, spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import * as chromeLauncher from "chrome-launcher";
 import puppeteer from "puppeteer-core";
 import { FRONTEND_DIR } from "./lib/paths.mjs";
 import { arg, seed, startServer } from "./lib/harness.mjs";
+import { startPreview } from "./lib/preview.mjs";
 
 const SECONDS = Number(arg("seconds", 4));
 const HEADED = process.argv.includes("--headed");
@@ -21,14 +21,7 @@ const HEADED = process.argv.includes("--headed");
 const server = await startServer({ PERF_PORT: "5000", PERF_CLIENT_URL: "http://127.0.0.1:5173" });
 const data = await seed(server.mongoUri, { nodes: 500 });
 
-execSync("npx vite build", { cwd: FRONTEND_DIR, stdio: "ignore" });
-const preview = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", "5173", "--strictPort"], { cwd: FRONTEND_DIR, shell: true, stdio: "ignore" });
-for (let i = 0; i < 60; i += 1) {
-  try {
-    if ((await fetch("http://127.0.0.1:5173/")).ok) break;
-  } catch { /* not up yet */ }
-  await new Promise((resolve) => setTimeout(resolve, 500));
-}
+const preview = await startPreview(arg("frontend", FRONTEND_DIR), { host: "127.0.0.1" });
 
 const chrome = await chromeLauncher.launch({
   chromeFlags: [...(HEADED ? [] : ["--headless=new"]), "--window-size=1440,900", "--disable-background-timer-throttling"],
@@ -145,8 +138,7 @@ try {
 } finally {
   await browser.disconnect();
   await chrome.kill();
-  preview.kill();
-  try { execSync("npx kill-port 5173", { stdio: "ignore" }); } catch { /* best effort */ }
+  preview.stop();
   await server.stop();
 }
 

@@ -1,0 +1,88 @@
+{
+  "steps": [
+    "canvas",
+    "tasks",
+    "chat",
+    "members",
+    "history",
+    "canvas again"
+  ],
+  "total": 29,
+  "byStep": {
+    "login": {
+      "POST /api/v1/auth/refresh": 1
+    },
+    "dashboard": {
+      "POST /api/v1/auth/login": 1,
+      "GET /api/v1/invitations/inbox": 1,
+      "GET /api/v1/workspaces": 1,
+      "GET /api/v1/workspaces/hidden": 1
+    },
+    "open workspace": {
+      "GET /api/v1/invitations/inbox": 1,
+      "GET /api/v1/workspaces/:id": 2,
+      "GET /api/v1/workspaces/:id/invitations": 2
+    },
+    "canvas": {
+      "GET /api/v1/workspaces/:id/chat/channels": 1,
+      "GET /api/v1/workspaces/:id/zones": 1,
+      "GET /api/v1/workspaces/:id/canvas/nodes": 1,
+      "GET /api/v1/workspaces/:id/members": 1,
+      "GET /api/v1/workspaces/:id/chat/channels/:id/messages?limit=100": 1
+    },
+    "tasks": {
+      "GET /api/v1/workspaces/:id/tasks": 1,
+      "GET /api/v1/workspaces/:id/members": 1
+    },
+    "chat": {
+      "GET /api/v1/workspaces/:id/chat/channels": 1,
+      "GET /api/v1/workspaces/:id/members": 2,
+      "GET /api/v1/workspaces/:id/canvas/nodes": 1,
+      "GET /api/v1/workspaces/:id/chat/channels/:id/messages?limit=100": 1
+    },
+    "members": {
+      "GET /api/v1/workspaces/:id/members": 1,
+      "GET /api/v1/workspaces/:id/members/invitations/pending": 1
+    },
+    "history": {
+      "GET /api/v1/workspaces/:id/events?limit=20": 1
+    },
+    "canvas again": {
+      "GET /api/v1/workspaces/:id/chat/channels": 1,
+      "GET /api/v1/workspaces/:id/zones": 1,
+      "GET /api/v1/workspaces/:id/canvas/nodes": 1,
+      "GET /api/v1/workspaces/:id/members": 1,
+      "GET /api/v1/workspaces/:id/chat/channels/:id/messages?limit=100": 1
+    }
+  },
+  "byEndpoint": {
+    "POST /api/v1/auth/refresh": 1,
+    "POST /api/v1/auth/login": 1,
+    "GET /api/v1/invitations/inbox": 2,
+    "GET /api/v1/workspaces": 1,
+    "GET /api/v1/workspaces/hidden": 1,
+    "GET /api/v1/workspaces/:id": 2,
+    "GET /api/v1/workspaces/:id/invitations": 2,
+    "GET /api/v1/workspaces/:id/chat/channels": 3,
+    "GET /api/v1/workspaces/:id/zones": 2,
+    "GET /api/v1/workspaces/:id/canvas/nodes": 3,
+    "GET /api/v1/workspaces/:id/members": 6,
+    "GET /api/v1/workspaces/:id/chat/channels/:id/messages?limit=100": 3,
+    "GET /api/v1/workspaces/:id/tasks": 1,
+    "GET /api/v1/workspaces/:id/members/invitations/pending": 1,
+    "GET /api/v1/workspaces/:id/events?limit=20": 1
+  },
+  "duplicates": {
+    "GET /api/v1/invitations/inbox": 2,
+    "GET /api/v1/workspaces/:id": 2,
+    "GET /api/v1/workspaces/:id/invitations": 2,
+    "GET /api/v1/workspaces/:id/chat/channels": 3,
+    "GET /api/v1/workspaces/:id/zones": 2,
+    "GET /api/v1/workspaces/:id/canvas/nodes": 3,
+    "GET /api/v1/workspaces/:id/members": 6,
+    "GET /api/v1/workspaces/:id/chat/channels/:id/messages?limit=100": 3
+  },
+  "errors": [
+    "login: console: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

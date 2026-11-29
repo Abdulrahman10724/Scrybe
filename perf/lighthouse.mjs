@@ -3,21 +3,15 @@
 // measures the static frontend only. Needs Chrome (CHROME_PATH if not found).
 //
 // Usage: node lighthouse.mjs [--json out.json]
-import { execSync, spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import * as chromeLauncher from "chrome-launcher";
 import lighthouse from "lighthouse";
 import { FRONTEND_DIR } from "./lib/paths.mjs";
 import { arg } from "./lib/harness.mjs";
+import { startPreview } from "./lib/preview.mjs";
 
 const PORT = 4179;
-execSync("npx vite build", { cwd: FRONTEND_DIR, stdio: "ignore" });
-const preview = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], {
-  cwd: FRONTEND_DIR,
-  shell: true,
-  stdio: "ignore",
-});
-await new Promise((resolve) => setTimeout(resolve, 4000));
+const preview = await startPreview(arg("frontend", FRONTEND_DIR), { port: PORT });
 
 const chrome = await chromeLauncher.launch({ chromeFlags: ["--headless=new", "--no-sandbox"] });
 const results = {};
@@ -45,10 +39,7 @@ try {
   }
 } finally {
   await chrome.kill();
-  preview.kill();
-  if (process.platform === "win32") {
-    try { execSync(`npx kill-port ${PORT}`, { stdio: "ignore" }); } catch { /* best effort */ }
-  }
+  preview.stop();
 }
 
 const out = arg("json");
