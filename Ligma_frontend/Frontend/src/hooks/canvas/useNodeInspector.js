@@ -161,7 +161,7 @@ export default function useNodeInspector(ctx) {
   // Fetch members once when the dialog is opened
   useEffect(() => {
     if (isPermissionsOpen && workspaceId) {
-      dispatch(fetchWorkspaceMembers(workspaceId));
+      dispatch(fetchWorkspaceMembers({ workspaceId, force: true }));
     }
   }, [isPermissionsOpen, workspaceId, dispatch]);
 

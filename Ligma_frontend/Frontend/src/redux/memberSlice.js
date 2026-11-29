@@ -1,10 +1,13 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import memberService from "../services/member.service";
+import { fulfilledEntry, isFresh, pendingEntry, readFetchArg } from "../lib/fetch-cache";
 
 const initialState = {
   list: [],
   pendingInvitations: [],
+  // Bookkeeping for fetchWorkspaceMembers: { status, at, workspaceId }.
+  listRequest: null,
   loading: false,
   saving: false,
   error: null,
@@ -12,12 +15,23 @@ const initialState = {
 
 export const fetchWorkspaceMembers = createAsyncThunk(
   "members/fetchAll",
-  async (workspaceId, { rejectWithValue }) => {
+  async (arg, { rejectWithValue }) => {
     try {
-      return await memberService.listByWorkspace(workspaceId);
+      return await memberService.listByWorkspace(readFetchArg(arg, "workspaceId").id);
     } catch (error) {
       return rejectWithValue(error?.message || "Unable to load members");
     }
+  },
+  {
+    // Canvas, tasks and chat each load the member list on mount; switching
+    // between them within 30 s reuses it (member removals and role changes
+    // arrive over the socket). { workspaceId, force: true } reloads.
+    condition: (arg, { getState }) => {
+      const { id, force } = readFetchArg(arg, "workspaceId");
+      if (force) return true;
+      const { listRequest: request } = getState().members;
+      return !(request?.workspaceId === id && isFresh(request));
+    },
   }
 );
 
@@ -61,6 +75,7 @@ const memberSlice = createSlice({
   reducers: {
     clearMembers(state) {
       state.list = [];
+      state.listRequest = null;
       state.pendingInvitations = [];
       state.error = null;
     },
@@ -78,16 +93,19 @@ const memberSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchWorkspaceMembers.pending, (state) => {
+      .addCase(fetchWorkspaceMembers.pending, (state, action) => {
         state.loading = true;
         state.error = null;
+        state.listRequest = { ...pendingEntry(), workspaceId: readFetchArg(action.meta.arg, "workspaceId").id };
       })
       .addCase(fetchWorkspaceMembers.fulfilled, (state, action) => {
         state.loading = false;
         state.list = action.payload?.data?.members || [];
+        state.listRequest = { ...fulfilledEntry(), workspaceId: readFetchArg(action.meta.arg, "workspaceId").id };
       })
       .addCase(fetchWorkspaceMembers.rejected, (state, action) => {
         state.loading = false;
+        state.listRequest = null;
         state.error = action.payload || "Unable to load members";
       })
       .addCase(changeMemberRole.pending, (state) => {

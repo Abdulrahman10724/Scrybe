@@ -51,11 +51,14 @@ export default function SettingsPage() {
     }
   }, [activeWorkspace, reset]);
 
+  // Depends on the owner id, not the workspace object: a reloaded workspace
+  // is a new object and used to trigger a second invitations request.
+  const activeOwnerId = activeWorkspace?.ownerId;
   useEffect(() => {
-    if (id && activeWorkspace && user?.id && activeWorkspace.ownerId === user.id) {
+    if (id && activeOwnerId && user?.id && activeOwnerId === user.id) {
       dispatch(fetchWorkspaceInvitations(id));
     }
-  }, [dispatch, id, activeWorkspace, user?.id]);
+  }, [dispatch, id, activeOwnerId, user?.id]);
 
   const canManageInvitations = activeWorkspace?.ownerId && user?.id === activeWorkspace.ownerId;
 
@@ -68,7 +71,7 @@ export default function SettingsPage() {
       return;
     }
 
-    const refresh = await dispatch(fetchWorkspaceById(id));
+    const refresh = await dispatch(fetchWorkspaceById({ workspaceId: id, force: true }));
     const refreshedWorkspace = refresh?.payload?.data?.workspace;
     const normalizedTitle = values.title.trim();
     const normalizedDescription = (values.description || "").trim();

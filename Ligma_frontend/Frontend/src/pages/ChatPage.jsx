@@ -56,13 +56,19 @@ export default function ChatPage() {
     emitTyping,
   } = useWorkspaceChat(workspaceId);
 
+  // Members once per workspace (this used to re-run whenever the node count
+  // changed, refetching members after the nodes arrived).
   useEffect(() => {
-    if (!workspaceId) return;
-    dispatch(fetchWorkspaceMembers(workspaceId));
-    if (!nodes.length) {
-      dispatch(fetchCanvasNodes(workspaceId));
-    }
-  }, [dispatch, nodes.length, workspaceId]);
+    if (workspaceId) dispatch(fetchWorkspaceMembers(workspaceId));
+  }, [dispatch, workspaceId]);
+
+  // Node references for the composer: only if the canvas is not loaded.
+  const hasNodes = nodes.length > 0;
+  useEffect(() => {
+    if (!workspaceId || hasNodes) return undefined;
+    const request = dispatch(fetchCanvasNodes(workspaceId));
+    return () => request.abort();
+  }, [dispatch, hasNodes, workspaceId]);
 
   useEffect(() => {
     const handlePresence = (payload) => {

@@ -141,9 +141,12 @@ export default function TaskBoardPage() {
   // ── Fetch on mount ────────────────────────────────────────────────────────
   useEffect(() => {
     if (!workspaceId) return;
-    dispatch(fetchTasks(workspaceId));
+    const tasksRequest = dispatch(fetchTasks(workspaceId));
     dispatch(fetchWorkspaceMembers(workspaceId));
-    return () => { dispatch(clearTasks()); };
+    return () => {
+      tasksRequest.abort();
+      dispatch(clearTasks());
+    };
   }, [dispatch, workspaceId]);
 
   // ── Socket sync ───────────────────────────────────────────────────────────

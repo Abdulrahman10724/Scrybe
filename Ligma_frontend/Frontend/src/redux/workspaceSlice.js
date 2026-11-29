@@ -1,11 +1,14 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import workspaceService from "../services/workspace.service";
+import { fulfilledEntry, isFresh, pendingEntry, readFetchArg } from "../lib/fetch-cache";
 
 const initialState = {
   list: [],
   hiddenList: [],
   activeWorkspace: null,
+  // Bookkeeping for fetchWorkspaceById: { status, at, workspaceId }.
+  activeWorkspaceRequest: null,
   loading: false,
   hiddenLoading: false,
   saving: false,
@@ -28,13 +31,30 @@ export const createWorkspace = createAsyncThunk("workspace/create", async (paylo
   }
 });
 
-export const fetchWorkspaceById = createAsyncThunk("workspace/fetchById", async (workspaceId, { rejectWithValue }) => {
-  try {
-    return await workspaceService.getById(workspaceId);
-  } catch (error) {
-    return rejectWithValue(error?.message || "Unable to load workspace");
-  }
-});
+// The workspace layout and the settings page both load the workspace on
+// mount; the second request is skipped while the first is in flight or its
+// result is fresh. fetchWorkspaceById({ workspaceId, force: true }) reloads.
+export const fetchWorkspaceById = createAsyncThunk(
+  "workspace/fetchById",
+  async (arg, { rejectWithValue }) => {
+    try {
+      return await workspaceService.getById(readFetchArg(arg, "workspaceId").id);
+    } catch (error) {
+      return rejectWithValue(error?.message || "Unable to load workspace");
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const { id, force } = readFetchArg(arg, "workspaceId");
+      if (force) return true;
+      const { activeWorkspaceRequest: request, activeWorkspace } = getState().workspace;
+      if (request?.workspaceId !== id || !isFresh(request)) return true;
+      // Fresh: skip if it is in flight or still the loaded workspace (other
+      // actions clear activeWorkspace, e.g. role loss or deletion).
+      return !(request.status === "pending" || activeWorkspace?.id === id);
+    },
+  },
+);
 
 export const updateWorkspace = createAsyncThunk("workspace/update", async ({ workspaceId, payload }, { rejectWithValue }) => {
   try {
@@ -136,16 +156,19 @@ const workspaceSlice = createSlice({
         state.saving = false;
         state.error = action.payload || "Unable to create workspace";
       })
-      .addCase(fetchWorkspaceById.pending, (state) => {
+      .addCase(fetchWorkspaceById.pending, (state, action) => {
         state.loading = true;
         state.error = null;
+        state.activeWorkspaceRequest = { ...pendingEntry(), workspaceId: readFetchArg(action.meta.arg, "workspaceId").id };
       })
       .addCase(fetchWorkspaceById.fulfilled, (state, action) => {
         state.loading = false;
         state.activeWorkspace = action.payload?.data?.workspace || null;
+        state.activeWorkspaceRequest = { ...fulfilledEntry(), workspaceId: readFetchArg(action.meta.arg, "workspaceId").id };
       })
       .addCase(fetchWorkspaceById.rejected, (state, action) => {
         state.loading = false;
+        state.activeWorkspaceRequest = null;
         state.error = action.payload || "Unable to load workspace";
       })
       .addCase(updateWorkspace.pending, (state) => {

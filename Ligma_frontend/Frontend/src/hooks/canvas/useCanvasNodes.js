@@ -20,9 +20,11 @@ export default function useCanvasNodes(ctx) {
   // Load nodes
   useEffect(() => {
     if (!workspaceId) return;
-    dispatch(fetchCanvasNodes(workspaceId));
+    const nodesRequest = dispatch(fetchCanvasNodes(workspaceId));
     dispatch(fetchWorkspaceMembers(workspaceId));
     return () => {
+      // Leaving the canvas: drop an in-flight node load instead of letting it land.
+      nodesRequest.abort();
       dispatch(clearCanvas());
     };
   }, [dispatch, workspaceId]);

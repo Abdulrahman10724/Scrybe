@@ -3,9 +3,9 @@ import apiClient, { fetchAllPages } from "./api.service";
 const base = (wid) => `/workspaces/${wid}/tasks`;
 
 const taskService = {
-  list: (wid) =>
+  list: (wid, { signal } = {}) =>
     fetchAllPages(
-      ({ offset }) => apiClient.get(base(wid), { params: { limit: 500, offset } }),
+      ({ offset }) => apiClient.get(base(wid), { params: { limit: 500, offset }, signal }),
       (first, next) => first.data.push(...(next.data || [])),
     ),
   create: (wid, data) => apiClient.post(base(wid), data),

@@ -15,9 +15,9 @@ const initialState = nodesAdapter.getInitialState({
 
 export const fetchCanvasNodes = createAsyncThunk(
   "canvas/fetchNodes",
-  async (workspaceId, { rejectWithValue }) => {
+  async (workspaceId, { rejectWithValue, signal }) => {
     try {
-      return await canvasNodeService.list(workspaceId);
+      return await canvasNodeService.list(workspaceId, { signal });
     } catch (error) {
       return rejectWithValue(error?.message || "Unable to load canvas nodes");
     }
@@ -159,6 +159,7 @@ const canvasSlice = createSlice({
         nodesAdapter.setAll(state, nodes);
       })
       .addCase(fetchCanvasNodes.rejected, (state, action) => {
+        if (action.meta.aborted) return; // left the page; a new load may be running
         state.loading = false;
         state.error = action.payload || "Unable to load canvas nodes";
       })
