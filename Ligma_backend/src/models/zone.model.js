@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "zones";
 
@@ -7,8 +8,8 @@ const getZonesCollection = () => getCollection(COLLECTION_NAME);
 
 const ensureZoneIndexes = async () => {
   const collection = getZonesCollection();
-  await collection.createIndex({ workspaceId: 1, createdAt: 1 });
-  await collection.createIndex({ workspaceId: 1, updatedAt: -1 });
+  await createIndexSafe(collection, { workspaceId: 1, createdAt: 1 });
+  await createIndexSafe(collection, { workspaceId: 1, updatedAt: -1 });
 };
 
 const sanitizeZone = (zone) => {

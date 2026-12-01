@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "invitations";
 
@@ -16,13 +17,13 @@ const ensureInvitationIndexes = async () => {
 
   if (!invitationIndexesPromise) {
     invitationIndexesPromise = (async () => {
-      await getInvitationsCollection().createIndex({ tokenHash: 1 }, { unique: true });
-      await getInvitationsCollection().createIndex({ workspaceId: 1, email: 1, status: 1 });
-      await getInvitationsCollection().createIndex({ workspaceId: 1, createdAt: -1 });
+      await createIndexSafe(getInvitationsCollection(), { tokenHash: 1 }, { unique: true });
+      await createIndexSafe(getInvitationsCollection(), { workspaceId: 1, email: 1, status: 1 });
+      await createIndexSafe(getInvitationsCollection(), { workspaceId: 1, createdAt: -1 });
       // Invitation inbox (pending invitations for my email).
-      await getInvitationsCollection().createIndex({ email: 1, status: 1, createdAt: -1 });
+      await createIndexSafe(getInvitationsCollection(), { email: 1, status: 1, createdAt: -1 });
       // expirePendingInvitations() sweep.
-      await getInvitationsCollection().createIndex({ status: 1, expiresAt: 1 });
+      await createIndexSafe(getInvitationsCollection(), { status: 1, expiresAt: 1 });
       invitationIndexesReady = true;
     })().finally(() => {
       invitationIndexesPromise = null;

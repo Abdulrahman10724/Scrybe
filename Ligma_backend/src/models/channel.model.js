@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "channels";
 
@@ -15,8 +16,8 @@ const ensureChannelIndexes = async () => {
   if (!channelIndexesPromise) {
     channelIndexesPromise = (async () => {
       const c = getChannelsCollection();
-      await c.createIndex({ workspaceId: 1, name: 1 }, { unique: true });
-      await c.createIndex({ workspaceId: 1, visibility: 1, createdAt: 1 });
+      await createIndexSafe(c, { workspaceId: 1, name: 1 }, { unique: true });
+      await createIndexSafe(c, { workspaceId: 1, visibility: 1, createdAt: 1 });
       channelIndexesReady = true;
     })().finally(() => {
       channelIndexesPromise = null;

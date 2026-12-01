@@ -2,15 +2,16 @@ import crypto from "crypto";
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "users";
 
 const getUsersCollection = () => getCollection(COLLECTION_NAME);
 
 const ensureUserIndexes = async () => {
-  await getUsersCollection().createIndex({ email: 1 }, { unique: true });
-  await getUsersCollection().createIndex({ emailVerificationTokenHash: 1 });
-  await getUsersCollection().createIndex({ passwordResetTokenHash: 1 }, { sparse: true });
+  await createIndexSafe(getUsersCollection(), { email: 1 }, { unique: true });
+  await createIndexSafe(getUsersCollection(), { emailVerificationTokenHash: 1 });
+  await createIndexSafe(getUsersCollection(), { passwordResetTokenHash: 1 }, { sparse: true });
 };
 
 const sanitizeUser = (user) => {

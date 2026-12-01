@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "workspaceMembers";
 
@@ -16,9 +17,9 @@ const ensureWorkspaceMemberIndexes = async () => {
 
   if (!workspaceMemberIndexesPromise) {
     workspaceMemberIndexesPromise = (async () => {
-      await getWorkspaceMembersCollection().createIndex({ workspaceId: 1, userId: 1 }, { unique: true });
+      await createIndexSafe(getWorkspaceMembersCollection(), { workspaceId: 1, userId: 1 }, { unique: true });
       // "My workspaces": memberships by user.
-      await getWorkspaceMembersCollection().createIndex({ userId: 1 });
+      await createIndexSafe(getWorkspaceMembersCollection(), { userId: 1 });
       workspaceMemberIndexesReady = true;
     })().finally(() => {
       workspaceMemberIndexesPromise = null;

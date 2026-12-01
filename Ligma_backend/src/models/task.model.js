@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "tasks";
 
@@ -8,15 +9,15 @@ const getTasksCollection = () => getCollection(COLLECTION_NAME);
 const ensureTaskIndexes = async () => {
   const tasks = getTasksCollection();
   // Board list + cursor pagination: filter workspace, sorted like the API.
-  await tasks.createIndex({ workspaceId: 1, order: 1, priority: -1, createdAt: 1, _id: 1 });
+  await createIndexSafe(tasks, { workspaceId: 1, order: 1, priority: -1, createdAt: 1, _id: 1 });
   // Optional status filter on the board, newest first.
-  await tasks.createIndex({ workspaceId: 1, status: 1, createdAt: -1 });
+  await createIndexSafe(tasks, { workspaceId: 1, status: 1, createdAt: -1 });
   // Task for a canvas node (classification worker, node delete).
-  await tasks.createIndex({ workspaceId: 1, nodeId: 1 });
+  await createIndexSafe(tasks, { workspaceId: 1, nodeId: 1 });
   // Subtask cascade delete.
-  await tasks.createIndex({ workspaceId: 1, parentTaskId: 1 });
+  await createIndexSafe(tasks, { workspaceId: 1, parentTaskId: 1 });
   // Unassign a removed member's tasks; "assigned to" lookups.
-  await tasks.createIndex({ workspaceId: 1, assigneeId: 1 });
+  await createIndexSafe(tasks, { workspaceId: 1, assigneeId: 1 });
 };
 
 const sanitizeTask = (task) => {

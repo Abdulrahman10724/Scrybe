@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "eventLogs";
 
@@ -33,12 +34,12 @@ const ensureEventLogIndexes = async () => {
   if (!eventLogIndexesPromise) {
     eventLogIndexesPromise = (async () => {
       const collection = getEventLogsCollection();
-      await collection.createIndex({ workspaceId: 1, createdAt: -1 });
+      await createIndexSafe(collection, { workspaceId: 1, createdAt: -1 });
       // Cursor pagination (history, replay): total order on (createdAt, _id).
-      await collection.createIndex({ workspaceId: 1, createdAt: -1, _id: -1 });
-      await collection.createIndex({ workspaceId: 1, eventType: 1, createdAt: -1 });
-      await collection.createIndex({ workspaceId: 1, nodeId: 1, createdAt: -1 });
-      await collection.createIndex({ workspaceId: 1, taskId: 1, createdAt: -1 });
+      await createIndexSafe(collection, { workspaceId: 1, createdAt: -1, _id: -1 });
+      await createIndexSafe(collection, { workspaceId: 1, eventType: 1, createdAt: -1 });
+      await createIndexSafe(collection, { workspaceId: 1, nodeId: 1, createdAt: -1 });
+      await createIndexSafe(collection, { workspaceId: 1, taskId: 1, createdAt: -1 });
       eventLogIndexesReady = true;
     })().finally(() => {
       eventLogIndexesPromise = null;
