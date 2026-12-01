@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "messages";
 
@@ -13,9 +14,9 @@ const ensureMessageIndexes = async () => {
   if (!messageIndexesPromise) {
     messageIndexesPromise = (async () => {
       const m = getMessagesCollection();
-      await m.createIndex({ channelId: 1, createdAt: 1 });
-      await m.createIndex({ workspaceId: 1, createdAt: -1 });
-      await m.createIndex({ channelId: 1, senderId: 1, createdAt: -1 });
+      await createIndexSafe(m, { channelId: 1, createdAt: 1 });
+      await createIndexSafe(m, { workspaceId: 1, createdAt: -1 });
+      await createIndexSafe(m, { channelId: 1, senderId: 1, createdAt: -1 });
       messageIndexesReady = true;
     })().finally(() => {
       messageIndexesPromise = null;

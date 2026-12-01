@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "canvasNodes";
 
@@ -18,8 +19,8 @@ const ensureCanvasNodeIndexes = async () => {
 
   if (!canvasNodeIndexesPromise) {
     canvasNodeIndexesPromise = (async () => {
-      await getCanvasNodesCollection().createIndex({ workspaceId: 1, createdAt: -1 });
-      await getCanvasNodesCollection().createIndex({ workspaceId: 1, type: 1 });
+      await createIndexSafe(getCanvasNodesCollection(), { workspaceId: 1, createdAt: -1 });
+      await createIndexSafe(getCanvasNodesCollection(), { workspaceId: 1, type: 1 });
       canvasNodeIndexesReady = true;
     })().finally(() => {
       canvasNodeIndexesPromise = null;

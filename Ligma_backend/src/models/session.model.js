@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 // Refresh-token sessions. Only a sha256 hash of the 256-bit refresh token is
 // stored; the raw value lives in the httpOnly "scrybe_rt" cookie.
@@ -14,10 +15,10 @@ let sessionIndexesReady = false;
 const ensureSessionIndexes = async () => {
   if (sessionIndexesReady) return;
   const collection = getSessionsCollection();
-  await collection.createIndex({ tokenHash: 1 }, { unique: true });
-  await collection.createIndex({ userId: 1, revokedAt: 1 });
+  await createIndexSafe(collection, { tokenHash: 1 }, { unique: true });
+  await createIndexSafe(collection, { userId: 1, revokedAt: 1 });
   // MongoDB drops sessions once they expire.
-  await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await createIndexSafe(collection, { expiresAt: 1 }, { expireAfterSeconds: 0 });
   sessionIndexesReady = true;
 };
 

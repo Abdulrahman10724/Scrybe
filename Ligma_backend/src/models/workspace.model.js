@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 
 import { getCollection } from "../config/db.config.js";
+import { createIndexSafe } from "./index-util.js";
 
 const COLLECTION_NAME = "workspaces";
 
@@ -16,7 +17,7 @@ const ensureWorkspaceIndexes = async () => {
 
   if (!workspaceIndexesPromise) {
     workspaceIndexesPromise = (async () => {
-      await getWorkspacesCollection().createIndex({ ownerId: 1, createdAt: -1 });
+      await createIndexSafe(getWorkspacesCollection(), { ownerId: 1, createdAt: -1 });
       workspaceIndexesReady = true;
     })().finally(() => {
       workspaceIndexesPromise = null;

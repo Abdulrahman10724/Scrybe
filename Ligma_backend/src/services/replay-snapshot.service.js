@@ -5,6 +5,7 @@ import { getCollection } from "../config/db.config.js";
 import { countEventLogs, encodeEventCursor, listEventPage, sanitizeEventLog } from "../models/event-log.model.js";
 import { applyEvent, createEmptyReplayState } from "../replay/replay-engine.js";
 import logger from "../utils/logger.util.js";
+import { createIndexSafe } from "../models/index-util.js";
 
 // Replay snapshots: the replay state ({ nodes, tasks }) after every
 // REPLAY_SNAPSHOT_EVERY events, so seeking to event N loads the nearest
@@ -24,7 +25,7 @@ const READ_BATCH = 1000;
 const snapshots = () => getCollection(COLLECTION);
 
 const ensureEventSnapshotIndexes = async () => {
-  await snapshots().createIndex({ workspaceId: 1, eventCount: -1 }, { unique: true });
+  await createIndexSafe(snapshots(), { workspaceId: 1, eventCount: -1 }, { unique: true });
 };
 
 const toReplayEvent = (doc) => sanitizeEventLog(doc);
