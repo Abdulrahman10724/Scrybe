@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { ObjectId } from "mongodb";
 import {
   VALID_NODE_TYPES,
@@ -193,7 +194,18 @@ const updateCanvasNode = async (workspaceId, userId, nodeId, payload) => {
   const { existing } = await assertNodeAccess(workspaceId, userId, nodeId);
 
   if (payload.data !== undefined) {
-    const parsed = nodeDataPatchSchemaFor(existing.type).safeParse(payload.data);
+    // The canvas sends the node's whole data with every edit. Keys stored
+    // before the strict schema (or by an older client) may be unknown to it;
+    // as long as they come back unchanged they are kept, not re-validated.
+    // Every key that is new or changes must pass the node type's schema, so
+    // clients still cannot add unknown keys or invalid values.
+    const stored = existing.data || {};
+    const changed = Object.fromEntries(
+      Object.entries(payload.data).filter(
+        ([key, value]) => !Object.prototype.hasOwnProperty.call(stored, key) || !isDeepStrictEqual(value, stored[key]),
+      ),
+    );
+    const parsed = nodeDataPatchSchemaFor(existing.type).safeParse(changed);
     if (!parsed.success) {
       const error = new Error("Validation Error");
       error.statusCode = 400;

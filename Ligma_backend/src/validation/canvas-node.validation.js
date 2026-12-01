@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { anyNodeDataPatchSchema, coordinate, createNodeBodySchema } from "./node-data.schema.js";
+import { coordinate, createNodeBodySchema, nodeDataUpdateSchema } from "./node-data.schema.js";
 
 const workspaceIdParam = z.string().regex(/^[a-f0-9]{24}$/i, "Workspace ID is invalid");
 const nodeIdParam = z.string().regex(/^[a-f0-9]{24}$/i, "Node ID is invalid");
@@ -28,8 +28,8 @@ const updateNodeSchema = z.object({
     .object({
       x: coordinate.optional(),
       y: coordinate.optional(),
-      // Validated again against the node's actual type in the service.
-      data: anyNodeDataPatchSchema.optional(),
+      // Changed keys are validated against the node's type in the service.
+      data: nodeDataUpdateSchema.optional(),
       parentNodeId: z.string().regex(/^[a-f0-9]{24}$/i, "Invalid parent node id").nullable().optional(),
       // Optimistic concurrency for text/label edits (see updateCanvasNode).
       expectedTextVersion: z.number().int().min(0).optional(),

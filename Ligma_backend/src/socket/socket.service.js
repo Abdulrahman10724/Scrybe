@@ -8,7 +8,7 @@ import { assertWorkspaceAccess, canMutateNode, getWorkspaceRole } from "../servi
 import { getNodeAccessInfo, invalidateNode, invalidateWorkspaceNodes } from "./access-cache.js";
 import logger from "../utils/logger.util.js";
 import { createSocketRateLimiter } from "./rate-limiter.js";
-import { nodeDataPatchSchemaFor, socketSchemas } from "../validation/node-data.schema.js";
+import { nodeDataPatchSchemaFor, nodeDataRelaySchemaFor, socketSchemas } from "../validation/node-data.schema.js";
 import { ObjectId } from "mongodb";
 import { getCollection } from "../config/db.config.js";
 import { registerChatHandlers, clearTypingForUser } from "./zonesChat.socket.js";
@@ -459,7 +459,9 @@ const initSocket = (server) => {
 
         const node = await relayNodeAccess(socket, workspaceId, nodeId);
         if (!node) return;
-        const parsedData = nodeDataPatchSchemaFor(node.type).safeParse(data);
+        // The client sends the node's whole data; legacy keys are dropped
+        // from the relay instead of blocking it.
+        const parsedData = nodeDataRelaySchemaFor(node.type).safeParse(data);
         if (!parsedData.success) return;
 
         socket.to(workspaceRoom(workspaceId)).emit("canvas:resize", {
