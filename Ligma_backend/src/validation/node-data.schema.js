@@ -120,6 +120,11 @@ const withSizeCap = (schema) =>
 const nodeDataSchemaFor = (type) => withSizeCap(z.object(NODE_DATA_SHAPES[type]).strict());
 const nodeDataPatchSchemaFor = (type) => withSizeCap(z.object(NODE_DATA_SHAPES[type]).strict().partial());
 
+// Live relay of a node's data (canvas:resize): unknown keys (legacy data the
+// client echoes back) are dropped, known keys must be valid. Receivers merge
+// the patch, so their stored keys stay as they are.
+const nodeDataRelaySchemaFor = (type) => withSizeCap(z.object(NODE_DATA_SHAPES[type]).partial());
+
 const nodeDataSchemas = Object.fromEntries(NODE_TYPES.map((type) => [type, nodeDataSchemaFor(type)]));
 const nodeDataPatchSchemas = Object.fromEntries(NODE_TYPES.map((type) => [type, nodeDataPatchSchemaFor(type)]));
 
@@ -128,6 +133,13 @@ const nodeDataPatchSchemas = Object.fromEntries(NODE_TYPES.map((type) => [type, 
 // re-validates against the node's real type.
 const ANY_NODE_DATA_SHAPE = Object.assign({}, ...Object.values(NODE_DATA_SHAPES));
 const anyNodeDataPatchSchema = withSizeCap(z.object(ANY_NODE_DATA_SHAPE).strict().partial());
+
+// REST update body `data`: a plain object within the size cap. The canvas
+// sends a node's whole data back on every edit, and nodes saved before this
+// schema existed can hold keys it does not know; the service validates every
+// key whose value CHANGES against the node's real type and lets keys that are
+// stored unchanged through (see updateCanvasNode).
+const nodeDataUpdateSchema = withSizeCap(z.record(z.string(), z.unknown()));
 
 const parentNodeId = z.string().regex(/^[a-f0-9]{24}$/i, "Invalid parent node id").nullable().optional();
 
@@ -179,7 +191,9 @@ export {
   nodeDataPatchSchemas,
   nodeDataSchemaFor,
   nodeDataPatchSchemaFor,
+  nodeDataRelaySchemaFor,
   anyNodeDataPatchSchema,
+  nodeDataUpdateSchema,
   createNodeBodySchema,
   draftSchema,
   socketSchemas,
