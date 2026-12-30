@@ -3,7 +3,9 @@ import {
   findWorkspaceById,
   findWorkspacesByIds,
   findWorkspacesByOwner,
+  isWorkspaceHiddenFor,
   sanitizeWorkspace,
+  setWorkspaceHiddenFor,
   updateWorkspaceById,
 } from "../models/workspace.model.js";
 import { findMembersByWorkspace, findMembershipsForUser } from "../models/workspace-member.model.js";
@@ -40,6 +42,7 @@ const listUserWorkspaces = async (ownerId, { includeHidden = false, query = null
 
     workspacesById.set(workspaceId, {
       ...sanitized,
+      hidden: isWorkspaceHiddenFor(workspace, ownerId),
       currentUserRole,
     });
   }
@@ -84,6 +87,7 @@ const getWorkspace = async (workspaceId, ownerId) => {
 
   return {
     ...sanitizeWorkspace(workspace),
+    hidden: isWorkspaceHiddenFor(workspace, ownerId),
     currentUserRole,
   };
 };
@@ -91,7 +95,7 @@ const getWorkspace = async (workspaceId, ownerId) => {
 const createUserWorkspace = async ({ title, description }, ownerId) => {
   const workspace = await createWorkspace({ title, description, ownerId });
   await seedChannelsForWorkspace(workspace._id.toString(), ownerId); //  default channels
-  return sanitizeWorkspace(workspace);
+  return { ...sanitizeWorkspace(workspace), currentUserRole: "Lead" };
 };
 
 const updateUserWorkspace = async (workspaceId, ownerId, payload) => {
@@ -115,7 +119,12 @@ const updateUserWorkspace = async (workspaceId, ownerId, payload) => {
     throw error;
   }
 
-  return sanitizeWorkspace(workspace);
+  // Only the owner gets here, and the owner is always a Lead.
+  return {
+    ...sanitizeWorkspace(workspace),
+    hidden: isWorkspaceHiddenFor(workspace, ownerId),
+    currentUserRole: "Lead",
+  };
 };
 
 const deleteUserWorkspace = async (workspaceId, ownerId, confirmTitle) => {
@@ -153,17 +162,16 @@ const deleteUserWorkspace = async (workspaceId, ownerId, confirmTitle) => {
   return { success: true };
 };
 
-const setWorkspaceHidden = async (workspaceId, ownerId, hidden) => {
-  const workspace = await findWorkspaceById(workspaceId);
+// Hides or shows a workspace on this user's dashboard only.
+const setWorkspaceHidden = async (workspaceId, userId, hidden) => {
+  const workspace = await getWorkspace(workspaceId, userId);
 
-  if (!workspace || workspace.ownerId.toString() !== ownerId) {
-    const error = new Error("Workspace not found");
-    error.statusCode = 404;
-    throw error;
+  // Clear the old workspace-wide flag, otherwise the owner could never unhide.
+  if (!hidden && workspace.ownerId === userId) {
+    await updateWorkspaceById(workspaceId, userId, { hidden: false });
   }
-
-  const updated = await updateWorkspaceById(workspaceId, ownerId, { hidden });
-  return sanitizeWorkspace(updated);
+  await setWorkspaceHiddenFor(workspaceId, userId, hidden);
+  return getWorkspace(workspaceId, userId);
 };
 
 export { listUserWorkspaces, getWorkspace, createUserWorkspace, updateUserWorkspace, deleteUserWorkspace, setWorkspaceHidden };

@@ -32,18 +32,34 @@ const sanitizeWorkspace = (workspace) => {
     return null;
   }
 
+  const { hiddenBy, ...fields } = workspace;
   return {
-    ...workspace,
+    ...fields,
     id: workspace._id ? workspace._id.toString() : workspace.id,
     ownerId: workspace.ownerId ? workspace.ownerId.toString() : workspace.ownerId,
     hidden: Boolean(workspace.hidden),
   };
 };
 
+// Hiding is personal. The old workspace-wide flag was set by the owner, so it
+// only counts for the owner.
+const isWorkspaceHiddenFor = (workspace, userId) =>
+  (workspace.hiddenBy || []).some((id) => id.toString() === userId) ||
+  (Boolean(workspace.hidden) && workspace.ownerId.toString() === userId);
+
+const setWorkspaceHiddenFor = async (workspaceId, userId, hidden) => {
+  const id = new ObjectId(userId);
+  return getWorkspacesCollection().findOneAndUpdate(
+    { _id: new ObjectId(workspaceId) },
+    hidden ? { $addToSet: { hiddenBy: id } } : { $pull: { hiddenBy: id } },
+    { returnDocument: "after", includeResultMetadata: false }
+  );
+};
+
 const findWorkspaceById = async (workspaceId) => getWorkspacesCollection().findOne({ _id: new ObjectId(workspaceId) });
 
 // Only what the dashboard shows.
-const WORKSPACE_LIST_PROJECTION = { title: 1, description: 1, ownerId: 1, hidden: 1, createdAt: 1, updatedAt: 1 };
+const WORKSPACE_LIST_PROJECTION = { title: 1, description: 1, ownerId: 1, hidden: 1, hiddenBy: 1, createdAt: 1, updatedAt: 1 };
 
 const findWorkspacesByOwner = async (ownerId) =>
   getWorkspacesCollection()
@@ -101,6 +117,8 @@ export {
   COLLECTION_NAME,
   ensureWorkspaceIndexes,
   sanitizeWorkspace,
+  isWorkspaceHiddenFor,
+  setWorkspaceHiddenFor,
   findWorkspaceById,
   findWorkspacesByOwner,
   findWorkspacesByIds,
@@ -113,6 +131,8 @@ export default {
   COLLECTION_NAME,
   ensureWorkspaceIndexes,
   sanitizeWorkspace,
+  isWorkspaceHiddenFor,
+  setWorkspaceHiddenFor,
   findWorkspaceById,
   findWorkspacesByOwner,
   findWorkspacesByIds,
