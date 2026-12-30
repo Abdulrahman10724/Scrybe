@@ -5,7 +5,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { hideWorkspace, unhideWorkspace } from "../../redux/workspaceSlice";
 
-export default function HideWorkspaceDialog({ workspace, open, onOpenChange, mode = "hide" }) {
+export default function HideWorkspaceDialog({ workspace, open, onOpenChange, onSuccess, mode = "hide" }) {
   const dispatch = useDispatch();
   const [saving, setSaving] = useState(false);
   const isHide = mode === "hide";
@@ -19,6 +19,7 @@ export default function HideWorkspaceDialog({ workspace, open, onOpenChange, mod
     if (thunk.fulfilled.match(result)) {
       toast.success(isHide ? "Workspace hidden" : "Workspace unhidden");
       onOpenChange(false);
+      onSuccess?.();
     } else {
       toast.error(result.payload || `Failed to ${mode} workspace`);
     }

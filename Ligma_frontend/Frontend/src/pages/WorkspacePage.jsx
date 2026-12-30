@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Outlet, useParams, useNavigate, NavLink } from "react-router-dom";
+import { Link, Outlet, useParams, useNavigate, NavLink } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import {
@@ -34,7 +34,7 @@ export default function WorkspacePage() {
   const { id } = useParams();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { activeWorkspace } = useSelector((state) => state.workspace);
+  const { activeWorkspace, loading, error } = useSelector((state) => state.workspace);
   const { user: currentUser } = useSelector((state) => state.auth);
   const { status, on, off } = useSocket({ workspaceId: id, autoJoin: true });
   const [presenceUsers, setPresenceUsers] = useState([]);
@@ -176,6 +176,32 @@ export default function WorkspacePage() {
         ? "bg-[color:var(--highlight)]"
         : "bg-[color:var(--foreground-muted)]";
 
+  if (error && !loading && activeWorkspace?.id !== id) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[color:var(--background)] px-6 text-center text-[color:var(--foreground)]">
+        <h1 className="text-xl font-semibold">We couldn&apos;t open this workspace</h1>
+        <p className="max-w-md text-sm text-[color:var(--foreground-muted)]">
+          {error}. It may have been deleted, or you may not have access to it.
+        </p>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => dispatch(fetchWorkspaceById({ workspaceId: id, force: true }))}
+            className="cursor-pointer rounded-lg border border-[color:var(--border)] px-4 py-2 text-sm font-medium"
+          >
+            Try again
+          </button>
+          <Link
+            to="/dashboard"
+            className="rounded-lg bg-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary-foreground)]"
+          >
+            Back to dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col lg:flex-row h-[100dvh] bg-[color:var(--background)] text-[color:var(--foreground)] overflow-hidden">
       {/* ── Navigation: single animated slot — rail OR panel, never both ─── */}
@@ -261,7 +287,7 @@ export default function WorkspacePage() {
 
         {/* Content Outlet */}
         <main className="flex-1 overflow-auto relative">
-          <Outlet />
+          <Outlet context={{ presenceUsers }} />
         </main>
       </div>
             <MobileBottomNav navigation={navigation} />

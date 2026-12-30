@@ -19,7 +19,7 @@ import ThemeToggle from "../components/ui/ThemeToggle";
 import { toast } from "sonner";
 
 const schema = z.object({
-  title: z.string().trim().min(2, "Workspace name must be at least 2 characters long"),
+  title: z.string().trim().min(2, "Workspace name must be at least 2 characters long").max(120, "Workspace name must be 120 characters or less"),
   description: z.string().trim().max(500, "Description must be 500 characters or less").optional(),
 });
 
@@ -60,7 +60,7 @@ export default function SettingsPage() {
     }
   }, [dispatch, id, activeOwnerId, user?.id]);
 
-  const canManageInvitations = activeWorkspace?.ownerId && user?.id === activeWorkspace.ownerId;
+  const isOwner = Boolean(activeWorkspace?.ownerId && user?.id === activeWorkspace.ownerId);
 
   const onSubmit = async (values) => {
     if (!id) return;
@@ -101,17 +101,19 @@ export default function SettingsPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 grid gap-4">
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--text-secondary)]">Workspace name</label>
-              <Input {...register("title")} disabled={loading || saving} />
+              <Input {...register("title")} disabled={loading || saving || !isOwner} />
               {errors.title ? <p className="mt-1 text-xs text-[color:var(--danger)]">{errors.title.message}</p> : null}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--text-secondary)]">Description</label>
-              <Textarea rows={4} {...register("description")} disabled={loading || saving} />
+              <Textarea rows={4} {...register("description")} disabled={loading || saving || !isOwner} />
               {errors.description ? <p className="mt-1 text-xs text-[color:var(--danger)]">{errors.description.message}</p> : null}
             </div>
-            <div className="flex justify-end">
-              <Button type="submit" disabled={loading || saving}>{saving ? "Saving..." : "Save changes"}</Button>
-            </div>
+            {isOwner ? (
+              <div className="flex justify-end">
+                <Button type="submit" disabled={loading || saving}>{saving ? "Saving..." : "Save changes"}</Button>
+              </div>
+            ) : null}
           </form>
         </div>
 
@@ -121,12 +123,12 @@ export default function SettingsPage() {
               <h3 className="text-lg font-semibold">Pending invitations</h3>
               <p className="mt-1 text-sm text-[color:var(--text-secondary)]">Create and manage workspace invitation links.</p>
             </div>
-            {canManageInvitations ? (
+            {isOwner ? (
               <Button type="button" onClick={() => setInviteOpen(true)}>Invite member</Button>
             ) : null}
           </div>
 
-          {canManageInvitations ? (
+          {isOwner ? (
             <div className="mt-5 grid gap-3">
               {invitationLoading ? <p className="text-sm text-[color:var(--text-secondary)]">Loading invitations...</p> : null}
               {invitationError ? <div className="rounded-lg border border-[color:var(--danger)]/20 bg-[color:var(--danger)]/10 px-4 py-3 text-sm text-[color:var(--danger)]">{invitationError}</div> : null}
@@ -158,22 +160,26 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {canManageInvitations && activeWorkspace ? (
-        <div className="max-w-2xl mt-6 rounded-2xl border border-[color:var(--danger)]/30 bg-[color:var(--bg-surface)] overflow-hidden">
-          <div className="p-6 border-b border-[color:var(--danger)]/20">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-[color:var(--danger)]">Danger zone</h3>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 p-5 border-b border-[color:var(--border)]">
+      {activeWorkspace ? (
+        <div className="max-w-2xl mt-6 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-surface)] overflow-hidden">
+          <div className="flex items-center justify-between gap-4 p-5">
             <div>
               <p className="text-sm font-semibold text-[color:var(--text-primary)]">Hide this workspace</p>
               <p className="text-xs text-[color:var(--text-secondary)] mt-0.5">
-                Removes it from your dashboard. Nothing is deleted — unhide anytime.
+                Removes it from your dashboard only. Nothing is deleted — unhide anytime.
               </p>
             </div>
             <Button variant="outline" onClick={() => setHideOpen(true)} className="gap-1.5 shrink-0">
               <EyeOff className="w-3.5 h-3.5" /> Hide
             </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {isOwner ? (
+        <div className="max-w-2xl mt-6 rounded-2xl border border-[color:var(--danger)]/30 bg-[color:var(--bg-surface)] overflow-hidden">
+          <div className="p-6 border-b border-[color:var(--danger)]/20">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-[color:var(--danger)]">Danger zone</h3>
           </div>
 
           <div className="flex items-center justify-between gap-4 p-5">
@@ -190,7 +196,7 @@ export default function SettingsPage() {
         </div>
       ) : null}
 
-      {canManageInvitations ? (
+      {isOwner ? (
         <InviteMemberDialog workspaceId={id} open={inviteOpen} onOpenChange={setInviteOpen} onCreated={() => dispatch(fetchWorkspaceInvitations(id))} />
       ) : null}
 
@@ -199,19 +205,15 @@ export default function SettingsPage() {
           <HideWorkspaceDialog
             workspace={activeWorkspace}
             open={hideOpen}
-            onOpenChange={(v) => {
-              setHideOpen(v);
-              if (!v) navigate("/dashboard");
-            }}
+            onOpenChange={setHideOpen}
+            onSuccess={() => navigate("/dashboard")}
             mode="hide"
           />
           <DeleteWorkspaceDialog
             workspace={activeWorkspace}
             open={deleteOpen}
-            onOpenChange={(v) => {
-              setDeleteOpen(v);
-              if (!v) navigate("/dashboard");
-            }}
+            onOpenChange={setDeleteOpen}
+            onSuccess={() => navigate("/dashboard")}
           />
         </>
       ) : null}

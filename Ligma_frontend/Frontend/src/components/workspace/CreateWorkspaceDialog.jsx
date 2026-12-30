@@ -38,7 +38,7 @@ export default function CreateWorkspaceDialog({ open, onOpenChange }) {
       const workspace = result.payload?.data?.workspace;
       onOpenChange(false);
       if (workspace?.id) {
-        navigate(`/workspace/${workspace.id}/settings`);
+        navigate(`/workspace/${workspace.id}/canvas`);
       }
     }
   };

@@ -33,7 +33,7 @@ export default function DashboardPage() {
   }, [dispatch]);
 
   const openWorkspace = (workspaceId) => {
-    navigate(`/workspace/${workspaceId}/settings`);
+    navigate(`/workspace/${workspaceId}/canvas`);
   };
 
   const handleUnhide = async (workspaceId) => {
@@ -189,7 +189,7 @@ export default function DashboardPage() {
             )}
 
             <section>
-              <div className="flex items-center justify-between mb-3 gap-4">
+              <div className="flex flex-wrap items-center justify-between mb-3 gap-x-4 gap-y-2">
                 <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--foreground-muted)] flex items-center gap-2">
                   <LayoutGrid className="w-3.5 h-3.5" />
                   All Workspaces
@@ -202,7 +202,7 @@ export default function DashboardPage() {
                   placeholder="Search…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-8 w-48 px-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] text-sm text-[color:var(--foreground)] placeholder:text-[color:var(--foreground-muted)] outline-none focus:border-[color:var(--primary)] focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all"
+                  className="h-8 w-full sm:w-48 px-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--surface)] text-sm text-[color:var(--foreground)] placeholder:text-[color:var(--foreground-muted)] outline-none focus:border-[color:var(--primary)] focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all"
                 />
               </div>
 

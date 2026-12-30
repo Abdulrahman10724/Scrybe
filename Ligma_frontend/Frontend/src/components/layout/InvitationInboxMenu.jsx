@@ -41,7 +41,7 @@ export default function InvitationInboxMenu() {
       await dispatch(fetchWorkspaces());
       const workspaceId = result.payload?.data?.workspace?.id || invitation.workspaceId;
       if (workspaceId) {
-        navigate(`/workspace/${workspaceId}/settings`, { replace: true });
+        navigate(`/workspace/${workspaceId}/canvas`, { replace: true });
       }
     }
   };
