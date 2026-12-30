@@ -15,6 +15,7 @@ import { TaskDatePicker } from "./TaskDatePicker";
 import { InlineTitleEditor } from "./InlineTitleEditor";
 import { DescriptionViewer } from "./DescriptionViewer";
 import { TypeSelector } from "./TypeSelector";
+import useWorkspaceRole from "@/hooks/useWorkspaceRole";
 
 const INDENT = 20;
 
@@ -123,6 +124,8 @@ export const TaskItem = memo(function TaskItem({
   dragHandleProps, // null = locked (has priority), object = useSortable listeners
   isDragging = false, // true while this item is being dragged (suppresses layout animation)
 }) {
+  // Viewers can read the board but not change it (the server refuses too).
+  const { canEditWorkspace: canEdit } = useWorkspaceRole();
   const [hovered, setHovered] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [showDescEditor, setShowDescEditor] = useState(false);
@@ -207,10 +210,12 @@ export const TaskItem = memo(function TaskItem({
           </span>
 
           {/* Selection checkbox */}
-          <SelectionCheckbox
-            selected={isSelected}
-            onToggle={() => onToggleSelect?.(task.id)}
-          />
+          {canEdit && (
+            <SelectionCheckbox
+              selected={isSelected}
+              onToggle={() => onToggleSelect?.(task.id)}
+            />
+          )}
 
           {/* Expand/collapse arrow — VS Code style, only when has children */}
           <button
@@ -243,13 +248,13 @@ export const TaskItem = memo(function TaskItem({
                         ? "line-through text-[color:var(--text-secondary)]"
                         : "text-[color:var(--text-primary)]",
                     )}
-                    onDoubleClick={() => setIsRenaming(true)}
+                    onDoubleClick={() => canEdit && setIsRenaming(true)}
                   >
                     {task.title}
                   </span>
 
                   {/* Hover action icons */}
-                  <div
+                  {canEdit && <div
                     className={cn(
                       "flex items-center gap-0 flex-shrink-0 transition-opacity duration-100 max-md:opacity-100 max-md:pointer-events-auto",
                       hovered ? "opacity-100" : "opacity-0 pointer-events-none",
@@ -293,7 +298,7 @@ export const TaskItem = memo(function TaskItem({
                       value={task.type || "Action"}
                       onChange={(nextType) => onChangeType?.(task.id, nextType)}
                     />
-                  </div>
+                  </div>}
                 </>
               )}
             </div>
@@ -302,25 +307,30 @@ export const TaskItem = memo(function TaskItem({
             {!showDescEditor && (
               <DescriptionViewer
                 description={task.description}
+                readOnly={!canEdit}
                 onSave={(desc) => onUpdate(task.id, { description: desc })}
               />
             )}
             {/* Mobile: Status / Assignee / Date / Priority */}
             <div className="flex md:hidden items-center gap-1 flex-wrap mt-1">
               <StatusSelector
+                disabled={!canEdit}
                 value={task.status}
                 onChange={(s) => onStatusChange(task.id, s)}
               />
               <MemberSelector
+                disabled={!canEdit}
                 value={task.assigneeId}
                 members={members}
                 onChange={(id) => onUpdate(task.id, { assigneeId: id })}
               />
               <TaskDatePicker
+                disabled={!canEdit}
                 value={task.dueDate}
                 onChange={(d) => onUpdate(task.id, { dueDate: d })}
               />
               <PrioritySelector
+                disabled={!canEdit}
                 value={task.priority}
                 onChange={(p) => onUpdate(task.id, { priority: p })}
               />
@@ -332,6 +342,7 @@ export const TaskItem = memo(function TaskItem({
 <div className="hidden md:flex items-center flex-shrink-0 self-stretch">
   <div className="w-[96px] h-full flex items-center justify-center border-l border-[color:var(--border)]/30">
             <MemberSelector
+              disabled={!canEdit}
               value={task.assigneeId}
               members={members}
               onChange={(id) => onUpdate(task.id, { assigneeId: id })}
@@ -339,18 +350,21 @@ export const TaskItem = memo(function TaskItem({
           </div>
           <div className="w-[110px] h-full flex items-center justify-center border-l border-[color:var(--border)]/30">
             <TaskDatePicker
+              disabled={!canEdit}
               value={task.dueDate}
               onChange={(date) => onUpdate(task.id, { dueDate: date })}
             />
           </div>
           <div className="w-[110px] h-full flex items-center justify-center border-l border-[color:var(--border)]/30">
             <PrioritySelector
+              disabled={!canEdit}
               value={task.priority}
               onChange={(p) => onUpdate(task.id, { priority: p })}
             />
           </div>
           <div className="w-[160px] h-full flex items-center justify-center border-l border-[color:var(--border)]/30 pr-2">
             <StatusSelector
+              disabled={!canEdit}
               value={task.status}
               onChange={(status) => onStatusChange(task.id, status)}
             />

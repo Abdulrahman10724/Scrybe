@@ -1,7 +1,6 @@
 import { useEffect, useCallback, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";
 import { CheckSquare, GitBranch, Info, Link2, CircleHelp } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,6 +19,7 @@ import {
 } from "../redux/taskSlice";
 import { fetchWorkspaceMembers } from "../redux/memberSlice";
 import useSocket from "../hooks/useSocket";
+import useWorkspaceRole from "../hooks/useWorkspaceRole";
 import { TaskSection } from "../components/tasks/TaskSection";
 import { DecisionItem } from "../components/tasks/DecisionItem";
 import { InfoItem } from "../components/tasks/InfoItem";
@@ -135,6 +135,7 @@ export default function TaskBoardPage() {
   const { list: allTasks, loading } = useSelector((s) => s.tasks);
   const members    = useSelector((s) => s.members.list);
   const { on, off } = useSocket({ workspaceId });
+  const { canEditWorkspace } = useWorkspaceRole();
 
   const [activeTab, setActiveTab] = useState("Action");
 
@@ -203,7 +204,10 @@ export default function TaskBoardPage() {
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   const handleAdd = useCallback(
-    async (data) => { await dispatch(createTask({ workspaceId, data })); },
+    async (data) => {
+      const result = await dispatch(createTask({ workspaceId, data }));
+      return createTask.fulfilled.match(result);
+    },
     [dispatch, workspaceId]
   );
 
@@ -254,10 +258,7 @@ export default function TaskBoardPage() {
     (taskId) => {
       dispatch(optimisticRemove(taskId));
       dispatch(deleteTask({ workspaceId, taskId })).then((res) => {
-        if (res.meta.requestStatus === "rejected") {
-          dispatch(fetchTasks(workspaceId));
-          toast.error("Failed to delete task");
-        }
+        if (res.meta.requestStatus === "rejected") dispatch(fetchTasks(workspaceId));
       });
     },
     [dispatch, workspaceId]
@@ -415,7 +416,7 @@ export default function TaskBoardPage() {
                 members={members}
                 EmptyIcon={GitBranch}
                 emptyLabel="No decisions captured yet"
-                onChangeType={handleChangeType}
+                onChangeType={canEditWorkspace ? handleChangeType : undefined}
               />
             )}
 
@@ -426,7 +427,7 @@ export default function TaskBoardPage() {
                 members={members}
                 EmptyIcon={CircleHelp}
                 emptyLabel="No open questions detected yet"
-                onChangeType={handleChangeType}
+                onChangeType={canEditWorkspace ? handleChangeType : undefined}
               />
             )}
 
@@ -437,7 +438,7 @@ export default function TaskBoardPage() {
                 members={members}
                 EmptyIcon={Info}
                 emptyLabel="No information nodes detected yet"
-                onChangeType={handleChangeType}
+                onChangeType={canEditWorkspace ? handleChangeType : undefined}
               />
             )}
 

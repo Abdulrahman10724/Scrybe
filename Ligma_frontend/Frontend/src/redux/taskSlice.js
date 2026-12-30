@@ -81,6 +81,19 @@ const upsert = (list, task) => {
   return next;
 };
 
+// The server deletes subtasks together with their parent.
+const removeWithSubtasks = (list, id) => {
+  const removed = new Set([id]);
+  let size = 0;
+  while (size !== removed.size) {
+    size = removed.size;
+    for (const task of list) {
+      if (task.parentTaskId && removed.has(task.parentTaskId)) removed.add(task.id);
+    }
+  }
+  return list.filter((task) => !removed.has(task.id));
+};
+
 const taskSlice = createSlice({
   name: "tasks",
   initialState,
@@ -96,7 +109,7 @@ const taskSlice = createSlice({
     socketTaskDeleted(state, { payload }) {
       // payload: { id, nodeId }
       const id = payload?.id || payload;
-      state.list = state.list.filter((t) => t.id !== id);
+      state.list = removeWithSubtasks(state.list, id);
     },
     // Optimistic helpers
     optimisticAdd(state, { payload }) {
@@ -106,7 +119,7 @@ const taskSlice = createSlice({
       state.list = state.list.map((t) => (t.id === payload.id ? { ...t, ...payload } : t));
     },
     optimisticRemove(state, { payload: id }) {
-      state.list = state.list.filter((t) => t.id !== id);
+      state.list = removeWithSubtasks(state.list, id);
     },
     clearTasks(state) {
       state.list = [];
@@ -153,7 +166,7 @@ const taskSlice = createSlice({
       })
       // delete
       .addCase(deleteTask.fulfilled, (state, { payload: id }) => {
-        state.list = state.list.filter((t) => t.id !== id);
+        state.list = removeWithSubtasks(state.list, id);
       })
       .addCase(deleteTask.rejected, (_, { payload }) => {
         toast.error(payload || "Failed to delete task");

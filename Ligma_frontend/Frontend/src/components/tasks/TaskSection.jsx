@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { StatusBadge } from "./StatusSelector";
 import { TaskItem } from "./TaskItem";
 import { AddTaskInline } from "./AddTaskInline";
+import useWorkspaceRole from "@/hooks/useWorkspaceRole";
 
 // ── Column headers ─────────────────────────────────────────────────────────────
 function ColumnHeaders() {
@@ -125,6 +126,7 @@ export const TaskSection = memo(function TaskSection({
   onReorder,
   defaultCollapsed = false,
 }) {
+  const { canEditWorkspace } = useWorkspaceRole();
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [selectedIds, setSelectedIds] = useState(new Set());
 
@@ -137,9 +139,19 @@ export const TaskSection = memo(function TaskSection({
   }, []);
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
   const handleDeleteSelected = useCallback(() => {
-    selectedIds.forEach((id) => onDelete(id));
+    const count = selectedIds.size;
+    if (!window.confirm(`Delete ${count} selected task${count === 1 ? "" : "s"}? Subtasks are deleted too. This cannot be undone.`)) return;
+    // A subtask goes with its parent: deleting it separately would fail.
+    const parentOf = new Map(allTasks.map((task) => [task.id, task.parentTaskId]));
+    const hasSelectedParent = (id) => {
+      for (let parent = parentOf.get(id); parent; parent = parentOf.get(parent)) {
+        if (selectedIds.has(parent)) return true;
+      }
+      return false;
+    };
+    [...selectedIds].filter((id) => !hasSelectedParent(id)).forEach((id) => onDelete(id));
     setSelectedIds(new Set());
-  }, [selectedIds, onDelete]);
+  }, [allTasks, selectedIds, onDelete]);
 
   // Split: priority tasks are auto-sorted (locked), priority-less are draggable
   const priorityTasks = tasks.filter((t) => t.priority);
@@ -216,7 +228,7 @@ export const TaskSection = memo(function TaskSection({
               >
                 <AnimatePresence>
                   {orderedTasks.map((task) => {
-                    const isDraggable = !task.priority;
+                    const isDraggable = canEditWorkspace && !task.priority;
                     return isDraggable ? (
                       <SortableTaskItem
                         key={task.id}
@@ -261,7 +273,7 @@ export const TaskSection = memo(function TaskSection({
             )}
 
             {/* Add Task is read-only for Completed tasks */}
-            {status !== "Completed" && (
+            {canEditWorkspace && status !== "Completed" && (
               <AddTaskInline
                 sectionStatus={status}
                 onAdd={onAdd}
