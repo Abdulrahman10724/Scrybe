@@ -122,9 +122,9 @@ export default function NodeInspectorPanel({
                     />
                   )}
 
-                {selectedNode.type === "arrow" && (
+                {["arrow", "line"].includes(selectedNode.type) && (
                   <ColorSwatchPicker
-                    label="Arrow color"
+                    label={selectedNode.type === "arrow" ? "Arrow color" : "Line color"}
                     value={selectedNode.data?.color || "#6366F1"}
                     onChange={(color) => handleInspectorChange("color", color)}
                     colors={STROKE_COLORS}

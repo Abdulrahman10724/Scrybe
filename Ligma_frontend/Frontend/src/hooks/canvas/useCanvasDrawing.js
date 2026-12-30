@@ -91,6 +91,10 @@ export default function useCanvasDrawing(ctx) {
         return {
           ...DEFAULT_NODE_DATA.arrow,
           color: toolStrokeColor,
+          strokeWidth: toolStrokeWidth,
+          opacity: toolOpacity,
+          dx: size.dx ?? DEFAULT_NODE_DATA.arrow.dx,
+          dy: size.dy ?? DEFAULT_NODE_DATA.arrow.dy,
         };
       }
 
@@ -98,6 +102,8 @@ export default function useCanvasDrawing(ctx) {
         return {
           ...DEFAULT_NODE_DATA.line,
           color: toolStrokeColor,
+          strokeWidth: toolStrokeWidth,
+          opacity: toolOpacity,
           dx: size.dx ?? DEFAULT_NODE_DATA.line.dx,
           dy: size.dy ?? DEFAULT_NODE_DATA.line.dy,
         };

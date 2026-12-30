@@ -1,4 +1,4 @@
-import { useParams, useSearchParams } from "react-router-dom";
+import { useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { useWorkspaceRole } from "../useWorkspaceRole";
 import usePresenceZones from "../usePresenceZones";
@@ -92,7 +92,8 @@ export default function useCanvasState() {
 
   const [hoveredNodeId, setHoveredNodeId] = useState(null);
 
-  const [presenceUsers, setPresenceUsers] = useState([]);
+  const outletContext = useOutletContext();
+  const [presenceUsers, setPresenceUsers] = useState(() => outletContext?.presenceUsers || []);
 
   const [localCursor, setLocalCursor] = useState(null);
 

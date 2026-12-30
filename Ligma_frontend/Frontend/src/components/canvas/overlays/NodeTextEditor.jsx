@@ -1,3 +1,5 @@
+import useInkColor, { isTransparentFill } from "../../../hooks/canvas/useInkColor";
+
 // Textarea placed over the node whose text is being edited.
 export default function NodeTextEditor({
   viewport,
@@ -14,12 +16,22 @@ export default function NodeTextEditor({
   emit,
   pendingTextValueRef,
 }) {
+  const ink = useInkColor();
+
   return (
     <>
       {editingNodeId &&
         selectedNodeBounds &&
         (() => {
           const editingNode = nodesMap[editingNodeId];
+          const textColor =
+            editingNode?.type === "sticky"
+              ? editingNode?.data?.textColor || "#18181B"
+              : editingNode?.type === "text"
+                ? ink(editingNode?.data?.color || "#18181B")
+                : isTransparentFill(editingNode?.data?.fill)
+                  ? ink("#18181B")
+                  : "#18181B";
           const isCircleEdit = editingNode?.type === "circle";
           const isPolygonEdit =
             editingNode?.type === "diamond" || editingNode?.type === "triangle";
@@ -79,10 +91,7 @@ export default function NodeTextEditor({
                 top: `${selectedNodeBounds.y * viewport.scale + viewport.y}px`,
                 width: `${boxWidth}px`,
                 height: `${Math.max(boxHeight, 64)}px`,
-                color:
-                  editingNode?.type === "sticky"
-                    ? editingNode?.data?.textColor || "#18181B"
-                    : "#000000",
+                color: textColor,
                 fontFamily: "Inter, system-ui, sans-serif",
                 fontSize: `${Math.max(
                   isTouchDevice ? 16 : 8,
@@ -111,10 +120,7 @@ export default function NodeTextEditor({
                       ? "polygon(50% 0%, 100% 100%, 0% 100%)"
                       : undefined,
                 background: "transparent",
-                caretColor:
-                  editingNode?.type === "sticky"
-                    ? editingNode?.data?.textColor || "#18181B"
-                    : "#000000",
+                caretColor: textColor,
                 opacity: editingNode?.locked ? 0.82 : 1,
               }}
               placeholder="Enter text"

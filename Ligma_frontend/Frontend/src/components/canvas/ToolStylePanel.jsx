@@ -28,7 +28,7 @@ const EDGE_OPTIONS = [
   { value: "round", label: "Round" },
 ];
 
-const HAS_BACKGROUND = new Set(["sticky", "rectangle", "circle"]);
+const HAS_BACKGROUND = new Set(["sticky", "rectangle", "circle", "diamond", "triangle"]);
 const HAS_EDGES = new Set(["rectangle"]);
 
 function ToolStylePanel({

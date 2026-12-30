@@ -83,9 +83,9 @@ className="absolute z-20 cursor-pointer pointer-events-auto transition-all durat
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full shadow-sm" style={{ backgroundColor: zone.color }} />
-                <h3 className="truncate text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">{zone.name}</h3>
-                <span className="rounded-full border border-white/40 bg-white/45 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[color:var(--text-secondary)] backdrop-blur-sm">
-                  {headerLabel}
+                <h3 title={zone.name} className="truncate text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">{zone.name}</h3>
+                <span title={headerLabel} aria-label={headerLabel} className="shrink-0 rounded-full border border-white/40 bg-white/45 px-2 py-0.5 text-[10px] font-semibold text-[color:var(--text-secondary)] backdrop-blur-sm">
+                  {activeUsers.length}
                 </span>
               </div>
               {zone.description ? (

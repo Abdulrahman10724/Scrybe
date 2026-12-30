@@ -1,4 +1,5 @@
 import { Arrow, Circle, Line, Rect, Text } from "react-konva";
+import useInkColor from "../../../hooks/canvas/useInkColor";
 
 // Previews while drawing: the local creation draft, arrow drafts and the
 // draft another user is drawing (all non-interactive).
@@ -17,6 +18,7 @@ export default function DraftShapes({
   draftCircleRef,
   draftLineRef,
 }) {
+  const ink = useInkColor();
   return (
     <>
       {creationDraft &&
@@ -28,8 +30,9 @@ export default function DraftShapes({
             height: 24,
           });
           const draftFill = draftData.fill || draftData.color || "#E5E7EB";
-          const draftStroke =
-            draftData.stroke || draftData.color || "#A1A1AA";
+          const draftStroke = ink(
+            draftData.stroke || draftData.color || "#A1A1AA",
+          );
 
           return (
             <>
