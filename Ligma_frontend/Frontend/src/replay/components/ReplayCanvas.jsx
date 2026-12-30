@@ -88,8 +88,11 @@ function renderReplayNode(node) {
       return <TextNode {...commonProps} />;
     case "rectangle":
     case "circle":
+    case "diamond":
+    case "triangle":
       return <ShapeNode {...commonProps} />;
     case "arrow":
+    case "line":
       return <ArrowNode {...commonProps} canEdit={false} />;
     default:
       return null;

@@ -16,6 +16,7 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { AlertCircle, Loader2, PanelRight, ListTree } from "lucide-react";
 
@@ -75,9 +76,10 @@ export default function ReplayWorkspace({ onExit }) {
     return () => window.removeEventListener("keydown", blockShortcuts, true);
   }, [dispatch, onExit]);
 
-  return (
+  // Rendered on <body>: inside the page, the navigation rail covered its left edge.
+  return createPortal(
     <div
-      className="fixed inset-0 z-40 flex flex-col bg-[color:var(--bg-primary)] animate-in fade-in duration-200"
+      className="fixed inset-0 z-[60] flex flex-col bg-[color:var(--bg-primary)] animate-in fade-in duration-200"
       aria-modal="true"
       role="dialog"
     >
@@ -180,6 +182,7 @@ export default function ReplayWorkspace({ onExit }) {
           <ReplayControls onExit={onExit} />
         </div>
       </footer>
-    </div>
+    </div>,
+    document.body,
   );
 }
