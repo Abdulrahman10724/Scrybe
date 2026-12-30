@@ -10,7 +10,9 @@ const baseURL = import.meta.env.VITE_API_URL || "/api/v1";
 
 const clientDefaults = {
   baseURL,
-  timeout: 10000,
+  // Render's free tier needs 30-50 s to wake up; giving up sooner made a
+  // page load during that time look like an expired session.
+  timeout: 60000,
   headers: {
     "Content-Type": "application/json",
   },
