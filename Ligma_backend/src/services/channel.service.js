@@ -8,7 +8,11 @@ import {
   seedDefaultChannels,
 } from "../models/channel.model.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess,getWorkspaceRole } from "./member.service.js";
-import { emitWorkspaceEvent } from "../socket/socket.service.js";
+import { emitWorkspaceEvent, emitWorkspaceEventToUsers } from "../socket/socket.service.js";
+import { findWorkspaceById } from "../models/workspace.model.js";
+import { findMembersByWorkspace } from "../models/workspace-member.model.js";
+import logger from "../utils/logger.util.js";
+
 const assertChannelVisible = async (channel, workspaceId, userId) => {
   if (channel.visibility !== "private") return;
   const role = await getWorkspaceRole(workspaceId, userId);
@@ -17,6 +21,26 @@ const assertChannelVisible = async (channel, workspaceId, userId) => {
     const err = new Error("This channel is private");
     err.statusCode = 403;
     throw err;
+  }
+};
+
+// Broadcasts a channel event to exactly the users who may see the channel
+// (same rule as assertChannelVisible).
+const emitChannelEvent = async (workspaceId, channel, eventName, payload) => {
+  try {
+    if (channel.visibility !== "private") {
+      emitWorkspaceEvent(workspaceId, eventName, payload);
+      return;
+    }
+    const [workspace, members] = await Promise.all([findWorkspaceById(workspaceId), findMembersByWorkspace(workspaceId)]);
+    const creatorId = channel.createdBy?.toString();
+    const userIds = members
+      .filter((member) => member.role === "Lead" || member.userId.toString() === creatorId)
+      .map((member) => member.userId.toString());
+    if (workspace) userIds.push(workspace.ownerId.toString());
+    await emitWorkspaceEventToUsers(workspaceId, userIds, eventName, payload);
+  } catch (error) {
+    logger.warn("channel event broadcast failed", { eventName, message: error?.message });
   }
 };
 
@@ -45,8 +69,8 @@ const createChannel = async (workspaceId, actorId, data) => {
     err.statusCode = 400;
     throw err;
   }
-  if (!/^[a-z0-9-_ ]+$/.test(rawName)) {
-    const err = new Error("Channel name can only contain lowercase letters, numbers, dashes, underscores, and spaces");
+  if (!/^[\p{L}\p{M}\p{N}\-_ ]+$/u.test(rawName)) {
+    const err = new Error("Channel name can only contain letters, numbers, dashes, underscores, and spaces");
     err.statusCode = 400;
     throw err;
   }
@@ -65,9 +89,7 @@ const createChannel = async (workspaceId, actorId, data) => {
     isDefault: false,
   });
   const sanitized = sanitizeChannel(created);
-  try {
-    emitWorkspaceEvent(workspaceId, "chat:channel-created", { channel: sanitized });
-  } catch { /* socket may be offline */ }
+  await emitChannelEvent(workspaceId, sanitized, "chat:channel-created", { channel: sanitized });
   return sanitized;
 };
 
@@ -85,9 +107,7 @@ const deleteChannel = async (workspaceId, channelId, actorId) => {
     throw err;
   }
   await deleteChannelModel(channelId, workspaceId);
-  try {
-    emitWorkspaceEvent(workspaceId, "chat:channel-deleted", { channelId, workspaceId });
-  } catch { /* ignored */ }
+  await emitChannelEvent(workspaceId, existing, "chat:channel-deleted", { channelId, workspaceId });
 };
 
 const seedChannelsForWorkspace = async (workspaceId, ownerId) => {
@@ -101,6 +121,7 @@ export {
   deleteChannel,
   seedChannelsForWorkspace,
   assertChannelVisible,
+  emitChannelEvent,
 };
 
 export default {
@@ -110,4 +131,5 @@ export default {
   deleteChannel,
   seedChannelsForWorkspace,
   assertChannelVisible,
+  emitChannelEvent,
 };
