@@ -15,6 +15,7 @@ import { registerChatHandlers, clearTypingForUser } from "./zonesChat.socket.js"
 import { findZoneAtPoint, invalidateZoneCache } from "../services/zone-presence.service.js";
 import { createPresenceStore } from "./presence-store.js";
 import { createEditLockStore } from "./edit-lock-store.js";
+import safeOn from "./safe-on.js";
 
 let io;
 let adapterClients = [];
@@ -348,9 +349,9 @@ const initSocket = (server) => {
 
     logger.debug(`🔌 Socket connected: ${socket.id}`);
 
-    socket.on("workspace:join", async ({ workspaceId } = {}, ack) => {
+    safeOn(socket, "workspace:join", async ({ workspaceId } = {}, ack) => {
       try {
-        if (!workspaceId) {
+        if (typeof workspaceId !== "string" || !workspaceId) {
           throw new Error("Workspace ID is required");
         }
 
@@ -376,8 +377,8 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("workspace:leave", async ({ workspaceId } = {}, ack) => {
-      if (!workspaceId) {
+    safeOn(socket, "workspace:leave", async ({ workspaceId } = {}, ack) => {
+      if (typeof workspaceId !== "string" || !workspaceId) {
         ack?.({ success: false, message: "Workspace ID is required" });
         return;
       }
@@ -397,7 +398,7 @@ const initSocket = (server) => {
     // with the shared schemas (invalid -> dropped, never broadcast), sender
     // must be in the workspace room, and canvas events check the cached
     // role + node permission (relayNodeAccess). No MongoDB query once warm.
-    socket.on("workspace:cursor", async (payload = {}) => {
+    safeOn(socket, "workspace:cursor", async (payload = {}) => {
       const parsed = socketSchemas.cursor.safeParse(payload);
       if (!parsed.success) return;
       const { workspaceId, x, y } = parsed.data;
@@ -427,7 +428,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("canvas:drag", async (payload = {}) => {
+    safeOn(socket, "canvas:drag", async (payload = {}) => {
       try {
         const parsed = socketSchemas.drag.safeParse(payload);
         if (!parsed.success) return;
@@ -450,7 +451,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("canvas:resize", async (payload = {}) => {
+    safeOn(socket, "canvas:resize", async (payload = {}) => {
       try {
         const { workspaceId, nodeId, x, y, data } = payload || {};
         const position = socketSchemas.drag.safeParse({ workspaceId, nodeId, x, y });
@@ -477,7 +478,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("canvas:data", async ({ workspaceId, nodeId, patch } = {}) => {
+    safeOn(socket, "canvas:data", async ({ workspaceId, nodeId, patch } = {}) => {
       try {
         if (typeof workspaceId !== "string" || typeof nodeId !== "string" || typeof patch !== "object" || patch === null) {
           return;
@@ -500,7 +501,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("canvas:text", async (payload = {}) => {
+    safeOn(socket, "canvas:text", async (payload = {}) => {
       try {
         const parsed = socketSchemas.text.safeParse(payload);
         if (!parsed.success) return;
@@ -520,7 +521,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("canvas:rotate", async (payload = {}) => {
+    safeOn(socket, "canvas:rotate", async (payload = {}) => {
       try {
         const parsed = socketSchemas.rotate.safeParse(payload);
         if (!parsed.success) return;
@@ -540,7 +541,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("canvas:draft", async (payload = {}) => {
+    safeOn(socket, "canvas:draft", async (payload = {}) => {
       try {
         const parsed = socketSchemas.draft.safeParse(payload);
         if (!parsed.success) return;
@@ -561,7 +562,7 @@ const initSocket = (server) => {
 
     // Soft text-edit lock. Sent when the editor opens and every ~10s while
     // it stays open (heartbeat); the lock expires 30s after the last one.
-    socket.on("canvas:editing", async ({ workspaceId, nodeId } = {}, ack) => {
+    safeOn(socket, "canvas:editing", async ({ workspaceId, nodeId } = {}, ack) => {
       try {
         if (typeof workspaceId !== "string" || typeof nodeId !== "string") return ack?.({ ok: false });
         if (!(await relayNodeAccess(socket, workspaceId, nodeId))) return ack?.({ ok: false, reason: "forbidden" });
@@ -584,7 +585,7 @@ const initSocket = (server) => {
     });
 
     // Current locks, for a canvas that mounts after workspace:join.
-    socket.on("canvas:editing-list", async ({ workspaceId } = {}, ack) => {
+    safeOn(socket, "canvas:editing-list", async ({ workspaceId } = {}, ack) => {
       if (!isInWorkspaceRoom(socket, workspaceId)) return ack?.({ locks: [] });
       try {
         const locks = await editLocks.list(workspaceId);
@@ -594,7 +595,7 @@ const initSocket = (server) => {
       }
     });
 
-    socket.on("canvas:editing-stop", async ({ workspaceId, nodeId } = {}) => {
+    safeOn(socket, "canvas:editing-stop", async ({ workspaceId, nodeId } = {}) => {
       try {
         if (typeof workspaceId !== "string" || typeof nodeId !== "string") return;
         socketMetaById.get(socket.id)?.editLocks.delete(`${workspaceId}|${nodeId}`);
@@ -665,12 +666,25 @@ const emitWorkspaceEvent = (workspaceId, eventName, payload) => {
   io.to(workspaceRoom(workspaceId)).emit(eventName, payload);
 };
 
+// Like emitWorkspaceEvent, but only for the given users' sockets that are in
+// the workspace right now (private channel events).
+const emitWorkspaceEventToUsers = async (workspaceId, userIds, eventName, payload) => {
+  if (!io || !workspaceId || !eventName || !userIds.length) return;
+
+  const sockets = await io.in(workspaceRoom(workspaceId)).fetchSockets();
+  const targets = sockets
+    .filter((socket) => userIds.some((userId) => socket.rooms.has(userRoom(userId))))
+    .map((socket) => socket.id);
+  if (targets.length) io.to(targets).emit(eventName, payload);
+};
+
 export {
   initSocket,
   closeSocket,
   syncAccessChange,
   getIO,
   emitWorkspaceEvent,
+  emitWorkspaceEventToUsers,
   notifyWorkspaceDeleted,
   revokeWorkspaceAccess,
   notifyRoleChanged,

@@ -1,5 +1,7 @@
 import React from "react";
 import { Group, Arrow, Circle, Line, Text } from "react-konva";
+import useInkColor from "../../../hooks/canvas/useInkColor";
+
 const IS_COARSE =
   typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 const HANDLE_RADIUS = IS_COARSE ? 13 : 6;
@@ -20,10 +22,12 @@ function ArrowNode({
   onMouseEnter,
   onMouseLeave,
 }) {
+  const ink = useInkColor();
   const { x, y, data = {} } = node;
   const dx = data.dx ?? 150;
   const dy = data.dy ?? 0;
-  const stroke = data.color || "#6366F1";
+  const stroke = ink(data.color || "#6366F1");
+  const strokeWidth = data.strokeWidth || 2;
   const isLocked = Boolean(permissions?.isLocked);
   const isLine = node.type === "line";
 
@@ -68,11 +72,11 @@ function ArrowNode({
           <Line
             points={[0, 0, dx, dy]}
             stroke={isSelected ? "#4F46E5" : stroke}
-            strokeWidth={isSelected ? 3 : 2}
+            strokeWidth={isSelected ? Math.max(3, strokeWidth) : strokeWidth}
             lineCap="round"
             lineJoin="round"
             listening={false}
-            opacity={isLocked ? 0.82 : 1}
+            opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
           />
         </>
       ) : (
@@ -88,12 +92,12 @@ function ArrowNode({
           <Arrow
             points={[0, 0, dx, dy]}
             stroke={isSelected ? "#4F46E5" : stroke}
-            strokeWidth={isSelected ? 3 : 2}
+            strokeWidth={isSelected ? Math.max(3, strokeWidth) : strokeWidth}
             fill={isSelected ? "#4F46E5" : stroke}
             pointerLength={10}
             pointerWidth={8}
             listening={false}
-            opacity={isLocked ? 0.82 : 1}
+            opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
           />
         </>
       )}

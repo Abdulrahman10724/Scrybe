@@ -180,8 +180,9 @@ const workspaceSlice = createSlice({
         const workspace = action.payload?.data?.workspace;
 
         if (workspace) {
-          state.activeWorkspace = workspace;
-          state.list = state.list.map((item) => (item.id === workspace.id ? workspace : item));
+          // Merge: the response may leave out per-user fields (currentUserRole).
+          state.activeWorkspace = { ...state.activeWorkspace, ...workspace };
+          state.list = state.list.map((item) => (item.id === workspace.id ? { ...item, ...workspace } : item));
         }
       })
           .addCase(updateWorkspace.rejected, (state, action) => {

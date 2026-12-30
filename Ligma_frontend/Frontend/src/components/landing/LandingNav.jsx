@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useTheme } from "next-themes";
 import { Sun, Moon, Menu, X } from "lucide-react";
 import { BrandLockup } from "../ui/BrandMark";
+import { scrollToSection } from "./scroll-to-section";
 
 const NAV_LINKS = [
   { label: "Features", href: "#features" },
@@ -28,9 +29,8 @@ export default function LandingNav() {
 
   const scrollTo = (e, href) => {
     e.preventDefault();
-    const el = document.querySelector(href);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
     setMobileOpen(false);
+    scrollToSection(href.slice(1));
   };
 
   return (
@@ -144,6 +144,21 @@ export default function LandingNav() {
             </motion.button>
           )}
 
+          <a
+            href="/login"
+            className="landing-nav-cta"
+            style={{
+              padding: "8px 12px",
+              fontSize: 14,
+              fontWeight: 600,
+              color: "var(--foreground)",
+              textDecoration: "none",
+              flexShrink: 0,
+            }}
+          >
+            Sign in
+          </a>
+
           <motion.a
             href="/register"
             whileHover={{ scale: 1.03 }}
@@ -228,6 +243,18 @@ export default function LandingNav() {
                 {link.label}
               </a>
             ))}
+            <a
+              href="/login"
+              style={{
+                padding: "10px 14px",
+                fontSize: 15,
+                fontWeight: 600,
+                color: "var(--foreground)",
+                textDecoration: "none",
+              }}
+            >
+              Sign in
+            </a>
             <a
               href="/register"
               style={{

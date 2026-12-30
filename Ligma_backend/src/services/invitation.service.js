@@ -90,6 +90,11 @@ const createWorkspaceInvitation = async ({ workspaceId, inviterId, inviterName, 
 
   const invitedUser = await findUserByEmail(normalizedEmail);
   if (invitedUser) {
+    if (invitedUser._id.toString() === inviterId) {
+      const error = new Error("You are already the owner of this workspace");
+      error.statusCode = 409;
+      throw error;
+    }
     const member = await findWorkspaceMember(workspaceId, invitedUser._id.toString());
     if (member) {
       const error = new Error("This user is already a workspace member");
@@ -225,6 +230,12 @@ const acceptInvitation = async (token, user) => {
     throw error;
   }
 
+  if (workspace.ownerId.toString() === user.id) {
+    const error = new Error("You already own this workspace");
+    error.statusCode = 409;
+    throw error;
+  }
+
   const existingMember = await findWorkspaceMember(invitation.workspaceId.toString(), user.id);
   if (!existingMember) {
     await createWorkspaceMember({
@@ -275,6 +286,12 @@ const acceptInvitationById = async (invitationId, user) => {
   if (!workspace) {
     const error = new Error("Workspace not found");
     error.statusCode = 404;
+    throw error;
+  }
+
+  if (workspace.ownerId.toString() === user.id) {
+    const error = new Error("You already own this workspace");
+    error.statusCode = 409;
     throw error;
   }
 

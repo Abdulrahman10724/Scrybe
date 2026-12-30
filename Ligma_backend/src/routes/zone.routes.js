@@ -8,11 +8,13 @@ import {
   deleteZoneHandler,
 } from "../controllers/zone.controller.js";
 
+import { workspaceIdSchema } from "../validation/workspace.validation.js";
+
 const router = Router({ mergeParams: true });
 router.use(authMiddleware);
 
 // /api/v1/workspaces/:workspaceId/zones
-router.get("/", listZonesHandler);
+router.get("/", validate(workspaceIdSchema), listZonesHandler);
 router.post("/", createZoneHandler);
 
 // /api/v1/workspaces/:workspaceId/zones/:zoneId

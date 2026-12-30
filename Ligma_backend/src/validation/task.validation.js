@@ -11,20 +11,31 @@ const idParamsSchema = z.object({
 });
 
 
-const createTaskSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  description: z.string().optional(),
-  assigneeId: z.string().optional().nullable(),
-  dueDate: z.string().optional().nullable(),
+const TASK_STATUSES = ["To Do", "In Progress", "Completed"];
+const optionalId = (message) => z.string().regex(/^[a-f0-9]{24}$/i, message).optional().nullable();
+
+const taskFields = {
+  title: z.string().trim().min(1, "Title is required").max(500, "Title must be 500 characters or less"),
+  description: z.string().max(5000, "Description must be 5000 characters or less").optional(),
+  assigneeId: optionalId("Assignee is invalid"),
+  dueDate: z
+    .string()
+    .refine((value) => !Number.isNaN(Date.parse(value)), "Due date is invalid")
+    .optional()
+    .nullable(),
   priority: z.enum(["Low", "Medium", "High", "Urgent"]).optional().nullable(),
-  parentTaskId: z.string().optional().nullable(),
-  type: z.enum(TASK_TYPES).optional().default("Action"),
+  parentTaskId: optionalId("Parent task is invalid"),
+  type: z.enum(TASK_TYPES).optional(),
+  status: z.enum(TASK_STATUSES).optional().nullable(),
   order: z.number().optional(), // ponytail: for manual sort persistence
-});
+};
 
-const updateTaskSchema = createTaskSchema.partial();
+const createTaskSchema = z.object({ ...taskFields, type: z.enum(TASK_TYPES).optional().default("Action") });
 
-const statusSchema = z.object({ status: z.enum(["To Do", "In Progress", "Completed"]) });
+// No default type here: an update that leaves the type out must not change it.
+const updateTaskSchema = z.object(taskFields).partial();
+
+const statusSchema = z.object({ status: z.enum(TASK_STATUSES) });
 
 export { createTaskSchema, updateTaskSchema, statusSchema, idParamsSchema };
 export default { createTaskSchema, updateTaskSchema, statusSchema, idParamsSchema };

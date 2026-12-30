@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { ChevronDown, ArrowRight, Zap } from "lucide-react";
 import { useElementActive } from "./section-activity";
+import { scrollToSection } from "./scroll-to-section";
 
 /* ── Word-stagger headline ── */
 const HEADLINE_WORDS = [
@@ -398,8 +399,7 @@ export default function HeroSection() {
   }, []);
 
   const scrollDown = () => {
-    const el = document.querySelector("#how-it-works");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
+    scrollToSection("how-it-works");
   };
 
   /* Cursor motion paths */
@@ -568,7 +568,7 @@ export default function HeroSection() {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
             onClick={() => {
-              document.querySelector("#time-travel")?.scrollIntoView({ behavior: "smooth" });
+              scrollToSection("time-travel");
             }}
             style={{
               display: "inline-flex",

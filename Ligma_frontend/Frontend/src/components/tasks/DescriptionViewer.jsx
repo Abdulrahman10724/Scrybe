@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { AlignLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function DescriptionViewer({ description, onSave, editMode = false, onEditClose }) {
+export function DescriptionViewer({ description, onSave, editMode = false, onEditClose, readOnly = false }) {
   const [expanded, setExpanded] = useState(editMode);
   const [editing, setEditing] = useState(editMode);
   const [draft, setDraft] = useState(description || "");
@@ -43,8 +43,11 @@ export function DescriptionViewer({ description, onSave, editMode = false, onEdi
 
       {expanded && description && !editing && (
         <p
-          className="mt-1 text-xs text-[color:var(--text-secondary)] cursor-text hover:text-[color:var(--text-primary)] transition-colors leading-relaxed"
-          onClick={() => setEditing(true)}
+          className={cn(
+            "mt-1 text-xs text-[color:var(--text-secondary)] leading-relaxed",
+            !readOnly && "cursor-text hover:text-[color:var(--text-primary)] transition-colors"
+          )}
+          onClick={() => !readOnly && setEditing(true)}
         >
           {description}
         </p>

@@ -348,7 +348,6 @@ export default function TimeTravelSection() {
 
   return (
     <section
-      id="time-travel"
       style={{
         padding: "100px 24px 80px",
         background: "var(--surface-muted)",

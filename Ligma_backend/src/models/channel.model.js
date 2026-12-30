@@ -94,7 +94,7 @@ const seedDefaultChannels = async (workspaceId, ownerId) => {
       createdBy: ownerId,
       name,
       description: titleize(name) + " channel",
-      visibility: name === "announcements" ? "private" : "public",
+      visibility: "public",
       isDefault: true,
     });
   }

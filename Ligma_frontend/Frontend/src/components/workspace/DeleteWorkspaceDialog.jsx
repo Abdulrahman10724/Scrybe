@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "../ui/input";
 import { deleteWorkspace } from "../../redux/workspaceSlice";
 
-export default function DeleteWorkspaceDialog({ workspace, open, onOpenChange }) {
+export default function DeleteWorkspaceDialog({ workspace, open, onOpenChange, onSuccess }) {
   const dispatch = useDispatch();
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -22,6 +22,7 @@ export default function DeleteWorkspaceDialog({ workspace, open, onOpenChange })
       toast.success("Workspace deleted");
       setConfirmText("");
       onOpenChange(false);
+      onSuccess?.();
     } else {
       toast.error(result.payload || "Failed to delete workspace");
     }

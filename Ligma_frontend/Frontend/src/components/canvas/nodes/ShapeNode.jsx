@@ -1,5 +1,6 @@
 import React from "react";
 import { Group, Rect, Circle, Text, Line } from "react-konva";
+import useInkColor, { isTransparentFill } from "../../../hooks/canvas/useInkColor";
 
 const DEFAULTS = {
   rectangle: { width: 160, height: 100, fill: "#DBEAFE", stroke: "#3B82F6" },
@@ -33,7 +34,10 @@ function ShapeNode({
   onMouseLeave,
   isEditing,
 }) {
+  const ink = useInkColor();
   const { x, y, type, data = {} } = node;
+  // A filled shape keeps dark text; on a see-through one the canvas shows.
+  const labelColor = isTransparentFill(data.fill) ? ink("#18181B") : "#18181B";
   const isLocked = Boolean(permissions?.isLocked);
 
   const handleDragEnd = (e) => onDragEnd(node.id, e.target.x(), e.target.y());
@@ -76,7 +80,7 @@ function ShapeNode({
           width={width}
           height={height}
           fill={fill}
-          stroke={selectionStroke || stroke}
+          stroke={selectionStroke || ink(stroke)}
           strokeWidth={selectionWidth || data.strokeWidth || 1.5}
           cornerRadius={data.cornerRadius ?? 8}
           opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
@@ -90,7 +94,7 @@ function ShapeNode({
             text={data.label}
             fontSize={13}
             fontFamily="Inter, system-ui, sans-serif"
-            fill="#18181B"
+            fill={labelColor}
             wrap="word"
             listening={false}
           />
@@ -141,7 +145,7 @@ function ShapeNode({
         <Circle
           radius={radius}
           fill={fill}
-          stroke={selectionStroke || stroke}
+          stroke={selectionStroke || ink(stroke)}
           strokeWidth={selectionWidth || data.strokeWidth || 1.5}
           opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
           perfectDrawEnabled={false}
@@ -159,7 +163,7 @@ function ShapeNode({
                 text={data.label}
                 fontSize={13}
                 fontFamily="Inter, system-ui, sans-serif"
-                fill="#18181B"
+                fill={labelColor}
                 align="center"
                 wrap="word"
                 listening={false}
@@ -222,7 +226,7 @@ function ShapeNode({
           points={points}
           closed
           fill={fill}
-          stroke={selectionStroke || stroke}
+          stroke={selectionStroke || ink(stroke)}
           strokeWidth={selectionWidth || data.strokeWidth || 1.5}
           opacity={isLocked ? 0.82 : (data.opacity ?? 1)}
           listening
@@ -236,7 +240,7 @@ function ShapeNode({
             text={data.label}
             fontSize={13}
             fontFamily="Inter, system-ui, sans-serif"
-            fill="#18181B"
+            fill={labelColor}
             align="center"
             wrap="word"
           />

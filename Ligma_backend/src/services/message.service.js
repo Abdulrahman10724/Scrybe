@@ -13,8 +13,7 @@ import {
   assertWorkspaceEditAccess,
 } from "./member.service.js";
 import { findWorkspaceById } from "../models/workspace.model.js";
-import { emitWorkspaceEvent } from "../socket/socket.service.js";
-import { assertChannelVisible } from "./channel.service.js";
+import { assertChannelVisible, emitChannelEvent } from "./channel.service.js";
 
 
 const verifyChannelAccess = async (workspaceId, channelId, userId) => {
@@ -61,17 +60,15 @@ const createMessage = async (workspaceId, channelId,actor, data) => {
     parentMessageId: data.parentMessageId || null,
   });
   const sanitized = sanitizeMessage(created);
-  try {
-    emitWorkspaceEvent(workspaceId, "chat:message", {
-      channelId: channel.id,
-      message: sanitized,
-    });
-  } catch { /* ignored */ }
+  await emitChannelEvent(workspaceId, channel, "chat:message", {
+    channelId: channel.id,
+    message: sanitized,
+  });
   return sanitized;
 };
 
 const updateMessage = async (workspaceId, channelId, messageId, userId, data) => {
-  await verifyChannelAccess(workspaceId, channelId, userId);
+  const channel = await verifyChannelAccess(workspaceId, channelId, userId);
 
   const existing = await findMessageById(messageId);
   if (!existing || existing.workspaceId?.toString() !== workspaceId) {
@@ -89,20 +86,23 @@ const updateMessage = async (workspaceId, channelId, messageId, userId, data) =>
     err.statusCode = 403;
     throw err;
   }
+  if (existing.deleted) {
+    const err = new Error("This message has been deleted");
+    err.statusCode = 409;
+    throw err;
+  }
   await assertWorkspaceEditAccess(workspaceId, userId);
   const updated = await updateMessageModel(messageId, workspaceId, data.content);
   const sanitized = sanitizeMessage(updated);
-  try {
-    emitWorkspaceEvent(workspaceId, "chat:message-updated", {
-      channelId,
-      message: sanitized,
-    });
-  } catch { /* ignored */ }
+  await emitChannelEvent(workspaceId, channel, "chat:message-updated", {
+    channelId,
+    message: sanitized,
+  });
   return sanitized;
 };
 
 const deleteMessage = async (workspaceId, channelId, messageId, userId) => {
-  await verifyChannelAccess(workspaceId, channelId, userId);
+  const channel = await verifyChannelAccess(workspaceId, channelId, userId);
   const existing = await findMessageById(messageId);
   if (!existing || existing.workspaceId?.toString() !== workspaceId) {
     const err = new Error("Message not found");
@@ -123,13 +123,11 @@ const deleteMessage = async (workspaceId, channelId, messageId, userId) => {
   }
   await softDeleteModel(messageId, workspaceId);
   const sanitized = sanitizeMessage({ ...existing, deleted: true, content: "" });
-  try {
-    emitWorkspaceEvent(workspaceId, "chat:message-deleted", {
-      channelId,
-      messageId,
-      workspaceId,
-    });
-  } catch { /* ignored */ }
+  await emitChannelEvent(workspaceId, channel, "chat:message-deleted", {
+    channelId,
+    messageId,
+    workspaceId,
+  });
   return sanitized;
 };
 

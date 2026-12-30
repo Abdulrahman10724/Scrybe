@@ -7,6 +7,7 @@
 import { assertWorkspaceAccess } from "../services/member.service.js";
 import { assertChannelVisible } from "../services/channel.service.js";
 import { findChannelById } from "../models/channel.model.js";
+import safeOn from "./safe-on.js";
 
 let _io = null;
 
@@ -27,7 +28,7 @@ const emitStoppedTyping = (entries, userId) => {
 const registerChatHandlers = (io, socket, store) => {
   _io = io;
 
-  socket.on("chat:join-channel", async ({ workspaceId, channelId } = {}, ack) => {
+  safeOn(socket, "chat:join-channel", async ({ workspaceId, channelId } = {}, ack) => {
     try {
       if (!workspaceId || !channelId) throw new Error("workspaceId and channelId required");
       await assertWorkspaceAccess(workspaceId, socket.user.id);
@@ -43,7 +44,7 @@ const registerChatHandlers = (io, socket, store) => {
     }
   });
 
-  socket.on("chat:leave-channel", async ({ workspaceId, channelId } = {}, ack) => {
+  safeOn(socket, "chat:leave-channel", async ({ workspaceId, channelId } = {}, ack) => {
     try {
       if (!workspaceId || !channelId) throw new Error("workspaceId and channelId required");
       socket.leave(roomForChannel(workspaceId, channelId));
@@ -53,7 +54,7 @@ const registerChatHandlers = (io, socket, store) => {
     }
   });
 
-  socket.on("chat:typing", async ({ workspaceId, channelId } = {}, ack) => {
+  safeOn(socket, "chat:typing", async ({ workspaceId, channelId } = {}, ack) => {
     try {
       if (!workspaceId || typeof channelId !== "string" || !channelId) return;
       // Room membership is revoked on removal on every instance, so it is
@@ -73,7 +74,7 @@ const registerChatHandlers = (io, socket, store) => {
     }
   });
 
-  socket.on("chat:stopped-typing", async ({ workspaceId, channelId } = {}, ack) => {
+  safeOn(socket, "chat:stopped-typing", async ({ workspaceId, channelId } = {}, ack) => {
     try {
       if (!workspaceId || typeof channelId !== "string" || !channelId) return;
       if (!inWorkspaceRoom(socket, workspaceId)) return;

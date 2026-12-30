@@ -18,11 +18,13 @@ import {
   deleteMessageSchema,
 } from "../validation/chat.validation.js";
 
+import { workspaceIdSchema } from "../validation/workspace.validation.js";
+
 const router = Router({ mergeParams: true });
 router.use(authMiddleware);
 
 // Channels
-router.get("/channels", listChannelsHandler);
+router.get("/channels", validate(workspaceIdSchema), listChannelsHandler);
 router.post("/channels", validate(createChannelSchema), createChannelHandler);
 
 // Messages

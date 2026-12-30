@@ -228,8 +228,16 @@ const applyTaskDeleted = (state, event) => {
   const taskId = event.taskId || event.payload?.snapshot?.id;
   if (!taskId || !state.tasks[taskId]) return state;
 
+  // Every level of subtasks is deleted together with the task.
   const nextTasks = { ...state.tasks };
-  delete nextTasks[taskId];
+  const removed = [taskId];
+  while (removed.length) {
+    const parentId = removed.pop();
+    delete nextTasks[parentId];
+    for (const [id, task] of Object.entries(nextTasks)) {
+      if (task.parentTaskId === parentId) removed.push(id);
+    }
+  }
   return { ...state, tasks: nextTasks };
 };
 

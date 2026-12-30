@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AtSign, Link2, Paperclip, SendHorizonal } from "lucide-react";
+import { AtSign, Link2, SendHorizonal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -38,6 +38,7 @@ function SuggestionList({ title, items, onSelect, emptyLabel }) {
 
 export default function MessageComposer({
   disabled,
+  sending = false,
   members = [],
   nodes = [],
   onSend,
@@ -121,9 +122,11 @@ export default function MessageComposer({
 
   const sendMessage = async () => {
     const content = value.trim();
-    if (!content || disabled) return;
-    await onSend({ content });
-    setValue("");
+    if (!content || disabled || sending) return;
+    const sent = await onSend({ content });
+    // Keep the text when sending failed, so nothing has to be typed again.
+    if (sent === false) return;
+    setValue((current) => (current.trim() === content ? "" : current));
     emitTypingState(false);
     setShowMentions(false);
     setShowNodes(false);
@@ -168,12 +171,9 @@ export default function MessageComposer({
               <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setShowNodes((current) => !current)} disabled={disabled}>
                 <Link2 className="mr-2 h-4 w-4" /><span className="hidden sm:inline">Node reference</span> 
               </Button>
-              <Button type="button" variant="outline" className="rounded-2xl opacity-70" disabled>
-                <Paperclip className="mr-2 h-4 w-4" /><span className="hidden sm:inline">Attachments soon</span>
-              </Button>
             </div>
 
-            <Button type="button" onClick={sendMessage} disabled={disabled || !value.trim()} className="rounded-2xl bg-[color:var(--primary)] hover:bg-[color:var(--primary-hover)] px-5 text-[color:var(--primary-foreground)] shadow-lg transition-colors">
+            <Button type="button" onClick={sendMessage} disabled={disabled || sending || !value.trim()} className="rounded-2xl bg-[color:var(--primary)] hover:bg-[color:var(--primary-hover)] px-5 text-[color:var(--primary-foreground)] shadow-lg transition-colors">
               <SendHorizonal className="mr-2 h-4 w-4" /><span className="hidden sm:inline">Send</span>
             </Button>
           </div>

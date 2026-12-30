@@ -22,6 +22,7 @@ export const loadChatPage = () => import("../pages/ChatPage");
 export const loadMembersPage = () => import("../pages/MembersPage");
 export const loadHistoryPage = () => import("../pages/HistoryPage");
 export const loadSettingsPage = () => import("../pages/SettingsPage");
+export const loadNotFoundPage = () => import("../pages/NotFoundPage");
 
 // Dashboard -> workspace -> canvas is the main path: start downloading the
 // workspace shell and the canvas (with Konva) when the user points at or

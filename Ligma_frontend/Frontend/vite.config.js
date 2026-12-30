@@ -8,7 +8,14 @@ import { visualizer } from "rollup-plugin-visualizer";
 // ANALYZE=1 npm run build -> dist/stats.html (treemap with gzip sizes).
 const analyze = process.env.ANALYZE === "1";
 
+// On Vercel the API must stay same-origin (vercel.json rewrites /api/v1), or
+// browsers drop the refresh cookie as third-party and a reload logs users out.
+const sameOriginApi = process.env.VERCEL
+  ? { "import.meta.env.VITE_API_URL": JSON.stringify("") }
+  : {};
+
 export default defineConfig({
+  define: sameOriginApi,
   plugins: [
     react(),
     tailwindcss(),

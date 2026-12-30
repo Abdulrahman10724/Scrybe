@@ -271,7 +271,6 @@ function SmallCard({ icon: Icon, title, description, color, visual }) {
 export default function FeatureGrid() {
   return (
     <section
-      id="features"
       style={{ padding: "100px 24px 80px", background: "var(--background)" }}
     >
       <div style={{ maxWidth: 1040, margin: "0 auto" }}>

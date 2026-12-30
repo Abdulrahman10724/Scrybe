@@ -21,7 +21,7 @@ const appendEventSchema = z.object({
   payload: z.record(z.unknown()).default({}),
 });
 
-const assertWorkspaceUserAndTargets = async ({ workspaceId, userId, nodeId, taskId }) => {
+const assertWorkspaceUserAndTargets = async ({ workspaceId, userId, nodeId, taskId }, { validateNode, validateTask }) => {
   const workspace = await findWorkspaceById(workspaceId);
   if (!workspace) {
     const error = new Error("Workspace not found");
@@ -36,7 +36,7 @@ const assertWorkspaceUserAndTargets = async ({ workspaceId, userId, nodeId, task
     throw error;
   }
 
-  if (nodeId) {
+  if (nodeId && validateNode) {
     const node = await findNodeById(nodeId);
     if (!node || node.workspaceId.toString() !== workspaceId) {
       const error = new Error("Node not found");
@@ -45,7 +45,7 @@ const assertWorkspaceUserAndTargets = async ({ workspaceId, userId, nodeId, task
     }
   }
 
-  if (taskId) {
+  if (taskId && validateTask) {
     const task = await findTaskById(taskId);
     if (!task || task.workspaceId?.toString() !== workspaceId) {
       const error = new Error("Task not found");
@@ -55,10 +55,10 @@ const assertWorkspaceUserAndTargets = async ({ workspaceId, userId, nodeId, task
   }
 };
 
-const appendEvent = async (input) => {
-
+// validateNode/validateTask: false for deletions, whose target is already gone.
+const appendEvent = async ({ validateNode = true, validateTask = true, ...input }) => {
   const parsed = appendEventSchema.parse(input);
-  await assertWorkspaceUserAndTargets(parsed);
+  await assertWorkspaceUserAndTargets(parsed, { validateNode, validateTask });
 
   const eventDocument = {
     workspaceId: new ObjectId(parsed.workspaceId),

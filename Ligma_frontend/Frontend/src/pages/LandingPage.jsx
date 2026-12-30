@@ -54,13 +54,13 @@ export default function LandingPage() {
         <DeferredSection estimatedHeight={200}>
           <PresenceStrip />
         </DeferredSection>
-        <DeferredSection estimatedHeight={1100}>
+        <DeferredSection id="how-it-works" estimatedHeight={1100}>
           <HowItWorksSection />
         </DeferredSection>
-        <DeferredSection estimatedHeight={1000}>
+        <DeferredSection id="features" estimatedHeight={1000}>
           <FeatureGrid />
         </DeferredSection>
-        <DeferredSection estimatedHeight={900}>
+        <DeferredSection id="time-travel" estimatedHeight={900}>
           <TimeTravelSection />
         </DeferredSection>
         <DeferredSection estimatedHeight={800}>

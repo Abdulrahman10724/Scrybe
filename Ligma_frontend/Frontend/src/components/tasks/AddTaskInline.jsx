@@ -41,7 +41,7 @@ export function AddTaskInline({
     if (!title.trim()) return;
     setLoading(true);
     try {
-      await onAdd({
+      const saved = await onAdd({
         title: title.trim(),
         description: description.trim() || undefined,
         assigneeId: assigneeId || undefined,
@@ -51,7 +51,7 @@ export function AddTaskInline({
         status: sectionStatus,
         type: "Action",
       });
-      reset();
+      if (saved !== false) reset();
     } finally {
       setLoading(false);
     }
@@ -80,13 +80,14 @@ export function AddTaskInline({
       >
         <input
           autoFocus
+          maxLength={500}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSave();
             if (e.key === "Escape") reset();
           }}
-          placeholder="Task name or type '/' for commands"
+          placeholder="Task name"
           className="flex-1 bg-transparent outline-none text-sm text-[color:var(--text-primary)] placeholder:text-[color:var(--text-secondary)]"
         />
       </div>

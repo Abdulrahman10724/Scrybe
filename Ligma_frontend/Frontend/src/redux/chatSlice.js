@@ -34,6 +34,12 @@ const upsertChannel = (channels, channel) => {
   return next.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 };
 
+// Moves a known channel to the top after a message; never touches its name.
+const touchChannel = (channels, channelId, updatedAt) =>
+  channels
+    .map((channel) => (channel.id === channelId ? { ...channel, updatedAt } : channel))
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
 const upsertMessage = (messages = [], message) => {
   const normalized = normalizeMessage(message);
   const next = [...messages];
@@ -157,13 +163,19 @@ const chatSlice = createSlice({
     receiveChatMessage(state, action) {
       const message = normalizeMessage(action.payload);
       const channelId = message.channelId;
+      const isNew = !(state.messagesByChannel[channelId] || []).some((item) => item.id === message.id);
       state.messagesByChannel[channelId] = upsertMessage(state.messagesByChannel[channelId], message);
-      state.channels = upsertChannel(state.channels, {
-        id: channelId,
-        updatedAt: message.createdAt,
-      });
-      if (state.activeChannelId !== channelId) {
+      state.channels = touchChannel(state.channels, channelId, message.createdAt);
+      if (isNew && state.activeChannelId !== channelId) {
         state.unreadByChannel[channelId] = (state.unreadByChannel[channelId] || 0) + 1;
+      }
+    },
+    // An edit changes a loaded message only: no unread count, no reordering.
+    receiveChatMessageUpdate(state, action) {
+      const message = normalizeMessage(action.payload);
+      const messages = state.messagesByChannel[message.channelId] || [];
+      if (messages.some((item) => item.id === message.id)) {
+        state.messagesByChannel[message.channelId] = upsertMessage(messages, message);
       }
     },
     removeChatMessageLocally(state, action) {
@@ -239,10 +251,7 @@ const chatSlice = createSlice({
         state.sending = false;
         const message = normalizeMessage(action.payload);
         state.messagesByChannel[message.channelId] = upsertMessage(state.messagesByChannel[message.channelId], message);
-        state.channels = upsertChannel(state.channels, {
-          id: message.channelId,
-          updatedAt: message.createdAt,
-        });
+        state.channels = touchChannel(state.channels, message.channelId, message.createdAt);
       })
       .addCase(sendChatMessage.rejected, (state, action) => {
         state.sending = false;
@@ -273,6 +282,7 @@ export const {
   receiveChatChannel,
   removeChatChannel,
   receiveChatMessage,
+  receiveChatMessageUpdate,
   removeChatMessageLocally,
   setChannelTypingState,
   clearWorkspaceChat,

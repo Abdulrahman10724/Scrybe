@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { LogOut, MonitorX, UserCircle2 } from "lucide-react";
+import { LogOut, MonitorX } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import {
@@ -80,13 +80,6 @@ export default function AccountMenu() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--foreground-muted)] mb-2">Appearance</p>
           <ThemeToggle variant="segment" />
         </div>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem className="gap-2 px-3 py-2 text-sm text-[color:var(--foreground)] hover:bg-[color:var(--surface-hover)]">
-          <UserCircle2 className="h-4 w-4" />
-          Profile
-        </DropdownMenuItem>
 
         <DropdownMenuSeparator />
 

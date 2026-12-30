@@ -220,7 +220,8 @@ const listWorkspaceMembers = async (workspaceId, requesterId, query = {}) => {
   const paging = parsePaging(query, MEMBER_PAGE);
   const workspace = await findWorkspaceById(workspaceId);
   const members = await getCollection("workspaceMembers")
-    .find({ workspaceId: new ObjectId(workspaceId) })
+    // The owner is listed separately below, never as a regular member.
+    .find({ workspaceId: new ObjectId(workspaceId), userId: { $ne: workspace.ownerId } })
     .sort({ joinedAt: 1, _id: 1 })
     .skip(paging.offset)
     .limit(paging.limit + 1)

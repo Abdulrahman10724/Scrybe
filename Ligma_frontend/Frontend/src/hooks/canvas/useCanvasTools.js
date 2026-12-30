@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { snapArrowVector, DEFAULT_NODE_DATA } from "../../components/canvas/canvasConfig";
+import { snapArrowVector } from "../../components/canvas/canvasConfig";
 import { createCanvasNode } from "../../redux/canvasSlice";
 import { toast } from "sonner";
 
@@ -32,6 +32,7 @@ export default function useCanvasTools(ctx) {
     draftCircleRef,
     draftLineRef,
     commitCreationDraft,
+    buildPresetData,
     dispatch,
     setActiveTool,
     lastTouchRef,
@@ -186,7 +187,7 @@ export default function useCanvasTools(ctx) {
         type: "arrow",
         x: Math.round(arrowState.start.x),
         y: Math.round(arrowState.start.y),
-        data: { ...DEFAULT_NODE_DATA.arrow, dx: Math.round(dx), dy: Math.round(dy) },
+        data: buildPresetData("arrow", { dx: Math.round(dx), dy: Math.round(dy) }),
       };
 
       const result = await dispatch(createCanvasNode({ workspaceId, payload }));
@@ -208,7 +209,7 @@ export default function useCanvasTools(ctx) {
       await commitCreationDraft(draft);
       setActiveTool("select");
     }
-  }, [activeTool, canEditCanvas, commitCreationDraft, dispatch, workspaceId, emit, arrowDraftRef, creationDraftRef, setActiveTool, setArrowDraft, setCreationDraft]);
+  }, [activeTool, buildPresetData, canEditCanvas, commitCreationDraft, dispatch, workspaceId, emit, arrowDraftRef, creationDraftRef, setActiveTool, setArrowDraft, setCreationDraft]);
 
 
   // Touch ke baad browser fake mouse events bhi bhejta hai, unhe ignore karo (double node na bane)

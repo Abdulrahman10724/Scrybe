@@ -1,5 +1,6 @@
 import React from "react";
 import { Group, Rect, Text } from "react-konva";
+import useInkColor from "../../../hooks/canvas/useInkColor";
 
 const WIDTH = 180;
 const MIN_HEIGHT = 36;
@@ -19,10 +20,11 @@ function TextNode({
   onMouseLeave,
   isEditing,
 }) {
+  const ink = useInkColor();
   const { x, y, data = {} } = node;
   const text = data.text ?? "Text block";
   const fontSize = data.fontSize || 16;
-  const color = data.color || "#18181B";
+  const color = ink(data.color || "#18181B");
   const width = data.width || WIDTH;
   const height = data.height || MIN_HEIGHT;
   const isLocked = Boolean(permissions?.isLocked);

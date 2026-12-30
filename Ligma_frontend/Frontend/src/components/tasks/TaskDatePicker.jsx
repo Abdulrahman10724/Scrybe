@@ -19,26 +19,24 @@ export function TaskDatePicker({ value, onChange, disabled }) {
   return (
     <div className="flex items-center flex-shrink-0">
       <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            disabled={disabled}
-            className={cn(
-              "flex items-center gap-1.5 h-7 px-2 rounded text-xs transition-colors outline-none",
-              "hover:bg-[color:var(--bg-primary)] cursor-pointer",
-              disabled && "cursor-default opacity-60",
-              valid
-                ? "text-[color:var(--text-primary)]"
-                : "text-[color:var(--text-secondary)]"
-            )}
-            title="Set due date"
-          >
-            {valid ? (
-              <span>{format(parsed, "M/d/yy")}</span>
-            ) : (
-              <CalendarIcon className="w-3.5 h-3.5 text-[color:var(--text-secondary)]" />
-            )}
-          </button>
+        <PopoverTrigger
+          type="button"
+          disabled={disabled}
+          className={cn(
+            "flex items-center gap-1.5 h-7 px-2 rounded text-xs transition-colors outline-none",
+            "hover:bg-[color:var(--bg-primary)] cursor-pointer",
+            disabled && "cursor-default opacity-60",
+            valid
+              ? "text-[color:var(--text-primary)]"
+              : "text-[color:var(--text-secondary)]"
+          )}
+          title="Set due date"
+        >
+          {valid ? (
+            <span>{format(parsed, "M/d/yy")}</span>
+          ) : (
+            <CalendarIcon className="w-3.5 h-3.5 text-[color:var(--text-secondary)]" />
+          )}
         </PopoverTrigger>
 
         <PopoverContent

@@ -4,6 +4,8 @@ import config from "../config/env.config.js";
 const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal Server Error";
+  // Unexpected errors can carry driver/Node internals: log them, don't send them.
+  const hideDetails = statusCode >= 500 && config.NODE_ENV === "production";
 
   // The request logger already writes one line per request (with the
   // status), so client errors (4xx) only show up at debug level. Server
@@ -18,7 +20,7 @@ const errorHandler = (err, req, res, next) => {
 
   const response = {
     success: false,
-    message,
+    message: hideDetails ? "Something went wrong. Please try again." : message,
   };
 
   // Machine-readable error code (e.g. EMAIL_NOT_VERIFIED) for the client.

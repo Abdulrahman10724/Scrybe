@@ -9,6 +9,10 @@ const formatNodeType = (type) => {
     sticky: "Sticky Note",
     rectangle: "Rectangle",
     ellipse: "Circle",
+    circle: "Circle",
+    diamond: "Diamond",
+    triangle: "Triangle",
+    line: "Line",
     text: "Text Box",
     arrow: "Arrow Line",
   };
@@ -62,14 +66,19 @@ const parseEventText = (event) => {
       case "NODE_UPDATED": {
         const prev = payload.previousData || {};
         const next = payload.nextData || {};
-        const changedKeys = Object.keys(next);
+        // The payload holds the node's whole data: keep what really changed.
+        const changedKeys = Object.keys(next).filter(
+          (key) => JSON.stringify(prev[key]) !== JSON.stringify(next[key]),
+        );
 
         // Colour field changed (fill / stroke / color / textColor)
         const colorKey = changedKeys.find((k) => ["fill", "stroke", "color", "textColor"].includes(k));
         if (colorKey) {
           const label = FIELD_LABELS[colorKey] || "colour";
+          const from = friendlyColor(prev[colorKey]);
+          const to = friendlyColor(next[colorKey]);
           return {
-            title: `${user} changed ${nodeType} ${label} from ${friendlyColor(prev[colorKey])} to ${friendlyColor(next[colorKey])}`,
+            title: `${user} changed ${nodeType} ${label}${from === to ? "" : ` from ${from} to ${to}`}`,
             desc: `${label[0].toUpperCase()}${label.slice(1)} updated`,
           };
         }
