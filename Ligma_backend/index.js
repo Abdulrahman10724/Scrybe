@@ -23,6 +23,11 @@ import { enqueueInfrastructureCheckJob } from "./src/queues/infrastructure.queue
 
 dns.setDefaultResultOrder("ipv4first");
 
+// One failed background promise must not disconnect every user.
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled promise rejection", { message: reason?.message || String(reason), stack: reason?.stack });
+});
+
 // Tracks whether this process runs background job workers. The API still
 // serves requests without them: jobs wait in Redis for a worker process.
 let backgroundJobsEnabled = false;
