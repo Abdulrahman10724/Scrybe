@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { X, MessageSquare } from "lucide-react";
 import useWorkspaceChat from "@/hooks/useWorkspaceChat";
 import useWorkspaceRole from "@/hooks/useWorkspaceRole";
+import { selectAllCanvasNodes } from "@/redux/canvasSlice";
 import ChatSidebar from "@/components/chat/ChatSidebar";
 import ChatHeader from "@/components/chat/ChatHeader";
 import MessageList from "@/components/chat/MessageList";
@@ -35,7 +37,9 @@ export default function CanvasChatDrawer({ workspaceId, open, onClose, currentUs
 
 function CanvasChatPanel({ workspaceId, open, onClose, currentUser }) {
   const { canEditWorkspace } = useWorkspaceRole();
+  const navigate = useNavigate();
   const members = useSelector((state) => state.members.list);
+  const nodes = useSelector(selectAllCanvasNodes);
 
   const {
     channels,
@@ -138,7 +142,7 @@ function CanvasChatPanel({ workspaceId, open, onClose, currentUser }) {
             messages={messages}
             currentUserId={currentUser?.id}
             canWrite={canEditWorkspace}
-            onNodeClick={() => {}}
+            onNodeClick={(nodeId) => navigate(`/workspace/${workspaceId}/canvas?node=${nodeId}`)}
             onEdit={async (message, content) =>
               editMessage(message.channelId, message.id, { content })
             }
@@ -154,17 +158,15 @@ function CanvasChatPanel({ workspaceId, open, onClose, currentUser }) {
       {/* Composer */}
       {activeChannel && (
         <MessageComposer
-          disabled={!canEditWorkspace || sending}
+          disabled={!canEditWorkspace}
+          sending={sending}
           members={members}
-          nodes={[]}
-          onSend={async (payload) => sendMessage(activeChannel.id, payload)}
-          onTyping={(isTyping) =>
-            emitTyping(activeChannel.id, {
-              id: currentUser?.id,
-              name: currentUser?.name,
-              role: canEditWorkspace ? "Contributor" : "Viewer",
-            }, isTyping)
-          }
+          nodes={nodes}
+          onSend={async (payload) => {
+            const result = await sendMessage(activeChannel.id, payload);
+            return result?.meta?.requestStatus === "fulfilled";
+          }}
+          onTyping={(isTyping) => emitTyping(activeChannel.id, isTyping)}
         />
       )}
     </div>

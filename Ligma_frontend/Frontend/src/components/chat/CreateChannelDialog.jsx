@@ -13,7 +13,7 @@ const schema = z.object({
     .trim()
     .min(2, "Channel name must be at least 2 characters")
     .max(40, "Channel name is too long")
-    .regex(/^[a-zA-Z0-9-_ ]+$/, "Use letters, numbers, spaces, hyphens, or underscores only"),
+    .regex(/^[\p{L}\p{M}\p{N}\-_ ]+$/u, "Use letters, numbers, spaces, hyphens, or underscores only"),
   description: z.string().trim().max(140, "Description is too long").optional(),
 });
 

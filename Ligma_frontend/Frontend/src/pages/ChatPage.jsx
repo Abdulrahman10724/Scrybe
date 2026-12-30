@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Hash, MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import {
   EmptyChatState,
   MessageListSkeleton,
 } from "@/components/chat/ChatStates";
-import useSocket from "@/hooks/useSocket";
 import useWorkspaceRole from "@/hooks/useWorkspaceRole";
 import useWorkspaceChat from "@/hooks/useWorkspaceChat";
 import { fetchWorkspaceMembers } from "@/redux/memberSlice";
@@ -30,11 +29,11 @@ export default function ChatPage() {
   const { user: currentUser } = useSelector((state) => state.auth);
   const members = useSelector((state) => state.members.list);
   const nodes = useSelector(selectAllCanvasNodes);
-  const [presenceUsers, setPresenceUsers] = useState([]);
+  // Kept by the workspace shell: presence is only broadcast when it changes.
+  const { presenceUsers = [] } = useOutletContext() || {};
   const [channelQuery, setChannelQuery] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const { on, off } = useSocket({ workspaceId, autoJoin: false });
 
   const {
     channels,
@@ -69,18 +68,6 @@ export default function ChatPage() {
     const request = dispatch(fetchCanvasNodes(workspaceId));
     return () => request.abort();
   }, [dispatch, hasNodes, workspaceId]);
-
-  useEffect(() => {
-    const handlePresence = (payload) => {
-      if (payload?.workspaceId !== workspaceId) return;
-      setPresenceUsers(payload.users || []);
-    };
-
-    on("workspace:presence", handlePresence);
-    return () => {
-      off("workspace:presence", handlePresence);
-    };
-  }, [off, on, workspaceId]);
 
   const decoratedChannels = useMemo(() => (
     channels.map((channel) => ({
@@ -190,17 +177,15 @@ export default function ChatPage() {
             )}
 
             <MessageComposer
-              disabled={!canEditWorkspace || sending}
+              disabled={!canEditWorkspace}
+              sending={sending}
               members={members}
               nodes={nodes}
               onSend={async (payload) => {
-                await sendMessage(activeChannel.id, payload);
+                const result = await sendMessage(activeChannel.id, payload);
+                return result?.meta?.requestStatus === "fulfilled";
               }}
-              onTyping={(isTyping) => emitTyping(activeChannel.id, {
-                id: currentUser?.id,
-                name: currentUser?.name,
-                role: canEditWorkspace ? "Contributor" : "Viewer",
-              }, isTyping)}
+              onTyping={(isTyping) => emitTyping(activeChannel.id, isTyping)}
             />
           </>
         ) : (
