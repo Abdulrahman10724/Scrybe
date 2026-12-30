@@ -16,7 +16,8 @@ const schema = z
     password: z
       .string()
       .min(8, "Password must be at least 8 characters long")
-      .max(128, "Password must be 128 characters or less"),
+      .max(128, "Password must be 128 characters or less")
+      .refine((value) => value.trim().length > 0, "Password cannot be only spaces"),
     confirmPassword: z.string(),
   })
   .refine((values) => values.password === values.confirmPassword, {

@@ -13,7 +13,8 @@ import { useSlowFlag } from "../hooks/useSlowFlag";
 const schema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters long"),
   email: z.string().trim().email("Please enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters long"),
+  password: z.string().min(8, "Password must be at least 8 characters long")
+    .refine((value) => value.trim().length > 0, "Password cannot be only spaces"),
 });
 
 export default function RegisterPage() {

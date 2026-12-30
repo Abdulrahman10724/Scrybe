@@ -4,13 +4,18 @@ const workspaceIdSchema = z.string().regex(/^[a-f0-9]{24}$/i, "Workspace ID is i
 const channelIdSchema = z.string().regex(/^[a-f0-9]{24}$/i, "Channel ID is invalid");
 const messageIdSchema = z.string().regex(/^[a-f0-9]{24}$/i, "Message ID is invalid");
 
+const contentSchema = z
+  .string()
+  .max(4000, "Message is too long")
+  .refine((value) => value.trim().length > 0, "Message cannot be empty");
+
 const baseChannel = {
   name: z
     .string()
     .trim()
     .min(1, "Channel name is required")
     .max(40, "Channel name must be 40 characters or less")
-    .regex(/^[A-Za-z0-9-_ ]+$/, "Channel name can only contain letters, numbers, dashes, underscores, and spaces"),
+    .regex(/^[\p{L}\p{M}\p{N}\-_ ]+$/u, "Channel name can only contain letters, numbers, dashes, underscores, and spaces"),
   description: z.string().max(300, "Description is too long").optional(),
   visibility: z.enum(["public", "private"]).optional().default("public"),
 };
@@ -35,7 +40,7 @@ const listMessagesSchema = z.object({
 const createMessageSchema = z.object({
   params: z.object({ workspaceId: workspaceIdSchema, channelId: channelIdSchema }),
   body: z.object({
-    content: z.string().min(1, "Message cannot be empty").max(4000, "Message is too long"),
+    content: contentSchema,
     mentions: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).max(32).optional(),
     nodeRefs: z
       .array(
@@ -57,7 +62,7 @@ const updateMessageSchema = z.object({
     messageId: messageIdSchema,
   }),
   body: z.object({
-    content: z.string().min(1).max(4000),
+    content: contentSchema,
   }),
 });
 

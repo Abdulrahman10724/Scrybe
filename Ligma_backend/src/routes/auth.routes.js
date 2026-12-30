@@ -11,6 +11,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  verifyEmailSchema,
 } from "../validation/auth.validation.js";
 import requireTrustedOrigin from "../middleware/origin.middleware.js";
 import {
@@ -83,7 +84,7 @@ router.post(
 router.post("/reset-password", resetPasswordLimiter, validate(resetPasswordSchema), resetPasswordUser);
 router.post("/register", authLimiter, validate(registerSchema), registerUser);
 router.post("/login", authLimiter, validate(loginSchema), loginUser);
-router.post("/verify-email", verifyEmailUser);
+router.post("/verify-email", validate(verifyEmailSchema), verifyEmailUser);
 router.post("/resend-verification", verificationResendLimiter, resendVerificationEmailUser);
 // /me stays reachable for unverified users so the verify-required screen
 // can poll for the verified flag; every other protected route rejects them.
