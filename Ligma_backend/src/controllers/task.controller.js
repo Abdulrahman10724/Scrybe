@@ -2,6 +2,15 @@ import { sendSuccess, sendError } from "../utils/api-response.util.js";
 import * as taskService from "../services/task.service.js";
 import { createTaskSchema, updateTaskSchema, statusSchema } from "../validation/task.validation.js";
 
+// First validation message as plain text instead of Zod's JSON dump.
+const sendTaskError = (res, err) => {
+  if (err?.issues) {
+    const errors = err.issues.map((issue) => ({ field: issue.path.join("."), message: issue.message }));
+    return sendError(res, 400, errors[0]?.message || "Invalid request", errors);
+  }
+  return sendError(res, err.statusCode || 500, err.statusCode ? err.message : "Server error");
+};
+
 const listTasks = async (req, res) => {
   try {
     const { workspaceId } = req.params;
@@ -9,7 +18,7 @@ const listTasks = async (req, res) => {
     // data stays an array (existing clients); paging info is top-level.
     return sendSuccess(res, 200, "Tasks fetched", tasks, { pagination });
   } catch (err) {
-    return sendError(res, err.statusCode || 500, err.message || "Server error");
+    return sendTaskError(res, err);
   }
 };
 
@@ -20,7 +29,7 @@ const createTask = async (req, res) => {
     const created = await taskService.createTaskForNode(workspaceId, parsed.nodeId || null, parsed, req.user.id);
     return sendSuccess(res, 201, "Task created", created);
   } catch (err) {
-    return sendError(res, err.statusCode || 400, err.message || "Invalid request", err?.errors || null);
+    return sendTaskError(res, err);
   }
 };
 
@@ -31,7 +40,7 @@ const updateTask = async (req, res) => {
     const updated = await taskService.updateTaskById(workspaceId, taskId, parsed, req.user.id);
     return sendSuccess(res, 200, "Task updated", updated);
   } catch (err) {
-    return sendError(res, err.statusCode || 400, err.message || "Invalid request", err?.errors || null);
+    return sendTaskError(res, err);
   }
 };
 
@@ -42,7 +51,7 @@ const updateStatus = async (req, res) => {
     const updated = await taskService.updateTaskById(workspaceId, taskId, { status }, req.user.id);
     return sendSuccess(res, 200, "Status updated", updated);
   } catch (err) {
-    return sendError(res, err.statusCode || 400, err.message || "Invalid request", err?.errors || null);
+    return sendTaskError(res, err);
   }
 };
 const deleteTask = async (req, res) => {
@@ -53,7 +62,7 @@ const deleteTask = async (req, res) => {
     await taskService.removeTaskById(workspaceId, taskId, req.user.id);
     return sendSuccess(res, 200, "Task deleted");
   } catch (err) {
-    return sendError(res, err.statusCode || 400, err.message || "Invalid request", err?.errors || null);
+    return sendTaskError(res, err);
   }
 };
 

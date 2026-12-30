@@ -12,8 +12,50 @@ import { appendEvent, EVENT_TYPES } from "./event-log.service.js";
 import logger from "../utils/logger.util.js";
 import { parsePaging, toPage } from "../utils/pagination.util.js";
 import { assertWorkspaceAccess, assertWorkspaceEditAccess } from "./member.service.js";
+import { findWorkspaceById } from "../models/workspace.model.js";
+import { findWorkspaceMember } from "../models/workspace-member.model.js";
 
 const TASK_PAGE = { defaultLimit: 200, maxLimit: 500 };
+
+const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+
+const pickFields = (task, fields) =>
+  Object.fromEntries(Object.keys(fields).map((key) => [key, task[key] ?? null]));
+
+// Deletes every level of subtasks below a task.
+const deleteSubtasks = async (workspaceId, rootTaskId) => {
+  try {
+    const { getCollection } = await import("../config/db.config.js");
+    const { ObjectId } = await import("mongodb");
+    const tasks = await getCollection("tasks");
+    const scope = { workspaceId: new ObjectId(workspaceId) };
+    let parents = [new ObjectId(rootTaskId)];
+    while (parents.length) {
+      const children = await tasks
+        .find({ ...scope, parentTaskId: { $in: parents } }, { projection: { _id: 1 } })
+        .toArray();
+      parents = children.map((child) => child._id);
+      if (parents.length) await tasks.deleteMany({ ...scope, _id: { $in: parents } });
+    }
+  } catch (err) {
+    logger.warn("task.service: failed to cascade-delete subtasks", err?.message || err);
+  }
+};
+
+// An assignee must belong to the workspace and a parent must be one of its tasks.
+const assertTaskReferences = async (workspaceId, { assigneeId, parentTaskId }) => {
+  if (assigneeId) {
+    const workspace = await findWorkspaceById(workspaceId);
+    const isOwner = workspace?.ownerId?.toString() === assigneeId;
+    if (!isOwner && !(await findWorkspaceMember(workspaceId, assigneeId))) {
+      throw badRequest("Assignee is not a member of this workspace");
+    }
+  }
+  if (parentTaskId) {
+    const parent = await findTaskById(parentTaskId);
+    if (parent?.workspaceId?.toString() !== workspaceId) throw badRequest("Parent task not found");
+  }
+};
 
 const listTasks = async (workspaceId, userId, query = {}) => {
   await assertWorkspaceAccess(workspaceId, userId);
@@ -30,6 +72,7 @@ const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
     logger.debug(`task.service: task already exists for node=${nodeId} task=${existing._id}`);
     return sanitizeTask(existing);
   }
+  await assertTaskReferences(workspaceId, data);
 
   const doc = {
     workspaceId,
@@ -38,7 +81,7 @@ const createTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
     title: data.title || data.text || "Untitled",
     description: data.description || "",
     type: data.type || "Action",
-    status: data.type === "Action" ? "To Do" : null,
+    status: data.status || ((data.type || "Action") === "Action" ? "To Do" : null),
     assigneeId: data.assigneeId || null,
     dueDate: data.dueDate || null,
     priority: data.priority || null,
@@ -114,7 +157,7 @@ const updateTaskForNode = async (workspaceId, nodeId, data = {}, actorId = null)
       taskId: sanitized.id,
       nodeId: sanitized.nodeId || null,
       payload: {
-        previousFields: fields,
+        previousFields: pickFields(sanitizeTask(existing), fields),
         nextFields: Object.keys(fields).reduce((acc, key) => ({ ...acc, [key]: sanitized[key] }), {}),
       },
     });
@@ -152,6 +195,7 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
       payload: {
         snapshot: sanitizeTask(existing),
       },
+      validateNode: false,
       validateTask: false,
     });
   } catch (err) {
@@ -160,15 +204,7 @@ const removeTaskForNode = async (workspaceId, nodeId, actorId = null) => {
 
   
 
-  // cascade-delete subtasks
-  try {
-    const col = await (await import("../config/db.config.js")).getCollection("tasks");
-    const { ObjectId } = await import("mongodb");
-    const res = await col.deleteMany({ workspaceId: new ObjectId(workspaceId), parentTaskId: new ObjectId(existing._id) });
-    if (res.deletedCount > 0) logger.debug(`task.service: also removed ${res.deletedCount} subtasks for parent=${existing._id}`);
-  } catch (err) {
-    logger.warn("task.service: failed to cascade-delete subtasks", err?.message || err);
-  }
+  await deleteSubtasks(workspaceId, existing._id);
 
   try {
     emitWorkspaceEvent(workspaceId, "tasks:deleted", { id: existing._id.toString(), nodeId });
@@ -207,21 +243,14 @@ const removeTaskById = async (workspaceId, taskId, actorId = null) => {
       payload: {
         snapshot: sanitizeTask(existing),
       },
+      validateNode: false,
       validateTask: false,
     });
   } catch (err) {
     logger.warn("event logging failed on task delete", err?.message || err);
   }
 
-  // cascade-delete subtasks
-  try {
-    const col = await (await import("../config/db.config.js")).getCollection("tasks");
-    const { ObjectId } = await import("mongodb");
-    const res = await col.deleteMany({ workspaceId: new ObjectId(workspaceId), parentTaskId: new ObjectId(existing._id) });
-    if (res.deletedCount > 0) logger.debug(`task.service: cascade-deleted ${res.deletedCount} subtasks for parent=${taskId}`);
-  } catch (err) {
-    logger.warn("task.service: failed to cascade-delete subtasks", err?.message || err);
-  }
+  await deleteSubtasks(workspaceId, existing._id);
 
   try {
     emitWorkspaceEvent(workspaceId, "tasks:deleted", { id: taskId, nodeId: existing.nodeId || null });
@@ -250,6 +279,9 @@ const updateTaskById = async (workspaceId, taskId, data = {}, actorId = null) =>
   for (const k of allowed) {
     if (data[k] !== undefined) fields[k] = data[k];
   }
+  await assertTaskReferences(workspaceId, fields);
+  // Only Action items carry a status; one converted to Action starts at To Do.
+  if (fields.type === "Action" && !fields.status && !existing.status) fields.status = "To Do";
 
   const updated = await updateTask(taskId, workspaceId, fields);
   const sanitized = sanitizeTask(updated);
@@ -262,7 +294,7 @@ const updateTaskById = async (workspaceId, taskId, data = {}, actorId = null) =>
       taskId: sanitized.id,
       nodeId: sanitized.nodeId || null,
       payload: {
-        previousFields: fields,
+        previousFields: pickFields(sanitizeTask(existing), fields),
         nextFields: Object.keys(fields).reduce((acc, key) => ({ ...acc, [key]: sanitized[key] }), {}),
       },
     });
