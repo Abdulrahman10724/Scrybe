@@ -9,7 +9,8 @@ import { SectionActiveContext, usePageVisible } from "./section-activity";
 //   off-screen;
 // - children read useSectionActive() to pause timers off-screen or in a
 //   hidden tab.
-export default function DeferredSection({ children, estimatedHeight = 700 }) {
+// `id` sits on the wrapper so nav links work before the section has mounted.
+export default function DeferredSection({ children, id, estimatedHeight = 700 }) {
   const ref = useRef(null);
   // Without IntersectionObserver (very old browsers) just render eagerly.
   const noObserver = typeof IntersectionObserver === "undefined";
@@ -35,6 +36,7 @@ export default function DeferredSection({ children, estimatedHeight = 700 }) {
     <SectionActiveContext.Provider value={onScreen && pageVisible}>
       <div
         ref={ref}
+        id={id}
         style={{
           minHeight: mounted ? undefined : estimatedHeight,
           contentVisibility: "auto",

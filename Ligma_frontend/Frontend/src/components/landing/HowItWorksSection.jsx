@@ -382,7 +382,6 @@ export default function HowItWorksSection() {
 
   return (
     <section
-      id="how-it-works"
       ref={sectionRef}
       style={{
         padding: "100px 0 80px",

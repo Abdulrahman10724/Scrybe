@@ -13,6 +13,7 @@ import {
   loadLandingPage,
   loadLoginPage,
   loadMembersPage,
+  loadNotFoundPage,
   loadRegisterPage,
   loadResetPasswordPage,
   loadSettingsPage,
@@ -39,6 +40,7 @@ const ChatPage = lazy(loadChatPage);
 const MembersPage = lazy(loadMembersPage);
 const HistoryPage = lazy(loadHistoryPage);
 const SettingsPage = lazy(loadSettingsPage);
+const NotFoundPage = lazy(loadNotFoundPage);
 
 // Nested workspace tabs suspend inside the workspace shell, so the nav and
 // header stay on screen while a tab's chunk loads.
@@ -75,8 +77,7 @@ export default function AppRoutes() {
             <Route path="settings" element={tab(<SettingsPage />)} />
           </Route>
 
-          {/* Catch-all route -> redirect to landing */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </BrowserRouter>
