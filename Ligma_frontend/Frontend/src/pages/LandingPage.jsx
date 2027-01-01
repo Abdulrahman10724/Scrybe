@@ -1,81 +1,49 @@
-import { lazy, useEffect } from "react";
-import LandingNav from "../components/landing/LandingNav";
-import HeroSection from "../components/landing/HeroSection";
-import ScrollTrail from "../components/landing/ScrollTrail";
-import CursorTrail from "../components/landing/CursorTrail";
-import DeferredSection from "../components/landing/DeferredSection";
-import { warmUpBackend } from "../lib/warmup";
+import { useEffect, useState } from "react";
 
-// Below the fold: separate chunks, mounted when scrolled near.
-const PresenceStrip = lazy(() => import("../components/landing/PresenceStrip"));
-const HowItWorksSection = lazy(() => import("../components/landing/HowItWorksSection"));
-const FeatureGrid = lazy(() => import("../components/landing/FeatureGrid"));
-const TimeTravelSection = lazy(() => import("../components/landing/TimeTravelSection"));
-const RBACSection = lazy(() => import("../components/landing/RBACSection"));
-const StatsSection = lazy(() => import("../components/landing/StatsSection"));
-const FinalCTASection = lazy(() => import("../components/landing/FinalCTASection"));
-const LandingFooter = lazy(() => import("../components/landing/LandingFooter"));
+import { Journey } from "@/components/landing/Journey";
+import { LandingFooter } from "@/components/landing/LandingFooter";
+import { LandingNav } from "@/components/landing/LandingNav";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { warmUpBackend } from "@/lib/warmup";
+import "@/components/landing/landing.css";
+
+const TITLE = "Scrybe: a shared mat for your team's notes";
+const DESCRIPTION =
+  "Write a note and Scrybe puts it where it belongs: tasks, decisions, open questions. A live canvas for your team, with every move kept in the history.";
+// Flying over the mat needs room, a real pointer's scroll and no wish for less motion.
+const CAMERA_QUERY = "(min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)";
+
+function setDescription(content) {
+  let meta = document.querySelector('meta[name="description"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "description";
+    document.head.appendChild(meta);
+  }
+  meta.content = content;
+}
 
 export default function LandingPage() {
-  // Set page title & meta
-  useEffect(() => {
-    document.title = "Scrybe — AI-Powered Collaborative Infinite Canvas";
-    // meta description
-    let meta = document.querySelector('meta[name="description"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "description";
-      document.head.appendChild(meta);
-    }
-    meta.content =
-      "Scrybe turns your team's brainstorming sessions into structured tasks automatically. Infinite canvas + real-time multiplayer + AI intent classification = zero manual Jira tickets.";
-  }, []);
+  const hasCamera = useMediaQuery(CAMERA_QUERY);
+  const [scene, setScene] = useState(null);
 
-  // Render's free tier sleeps; start waking the API while the visitor reads.
   useEffect(() => {
+    document.title = TITLE;
+    setDescription(DESCRIPTION);
+    // Render's free tier sleeps; wake the API while the visitor reads.
     warmUpBackend();
+    return () => {
+      document.title = "Scrybe";
+    };
   }, []);
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "var(--background)",
-        color: "var(--foreground)",
-        fontFamily: "var(--font-sans)",
-        overflowX: "hidden",
-      }}
-    >
-      <ScrollTrail />
-      <CursorTrail />
-      <LandingNav />
+    <div className="landing">
+      <LandingNav scene={scene} />
       <main>
-        <HeroSection />
-        <DeferredSection estimatedHeight={200}>
-          <PresenceStrip />
-        </DeferredSection>
-        <DeferredSection id="how-it-works" estimatedHeight={1100}>
-          <HowItWorksSection />
-        </DeferredSection>
-        <DeferredSection id="features" estimatedHeight={1000}>
-          <FeatureGrid />
-        </DeferredSection>
-        <DeferredSection id="time-travel" estimatedHeight={900}>
-          <TimeTravelSection />
-        </DeferredSection>
-        <DeferredSection estimatedHeight={800}>
-          <RBACSection />
-        </DeferredSection>
-        <DeferredSection estimatedHeight={420}>
-          <StatsSection />
-        </DeferredSection>
-        <DeferredSection estimatedHeight={520}>
-          <FinalCTASection />
-        </DeferredSection>
+        <Journey key={hasCamera ? "camera" : "stack"} hasCamera={hasCamera} onScene={setScene} />
       </main>
-      <DeferredSection estimatedHeight={80}>
-        <LandingFooter />
-      </DeferredSection>
+      <LandingFooter />
     </div>
   );
 }
