@@ -1,15 +1,11 @@
-import React, { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useState } from "react";
+import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { clearAuthState, logoutUser } from "../../redux/authSlice";
 
-/**
- * LogoutButton — kept for backward compatibility.
- * Renders a ghost button with danger-on-hover text. Logic unchanged.
- */
 export default function LogoutButton() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -30,7 +26,8 @@ export default function LogoutButton() {
   return (
     <Button
       variant="ghost"
-      className="gap-2 text-[color:var(--foreground-muted)] hover:text-[color:var(--danger)]"
+      size="lg"
+      className="gap-2 px-3 text-[15px] text-[color:var(--foreground-muted)] hover:text-[color:var(--danger)]"
       onClick={handleLogout}
       disabled={busy}
     >

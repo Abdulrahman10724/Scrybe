@@ -14,6 +14,8 @@ const initialState = {
   inboxLoading: false,
   inboxRequest: null,
   error: null,
+  // Only a failed load of the list, not a refused invite or answer.
+  listError: null,
 };
 
 export const fetchWorkspaceInvitations = createAsyncThunk("invitations/fetchWorkspace", async (workspaceId, { rejectWithValue }) => {
@@ -138,6 +140,7 @@ const invitationSlice = createSlice({
     builder
       .addCase(fetchWorkspaceInvitations.pending, (state) => {
         state.loading = true;
+        state.listError = null;
         state.error = null;
       })
       .addCase(fetchWorkspaceInvitations.fulfilled, (state, action) => {
@@ -146,6 +149,7 @@ const invitationSlice = createSlice({
       })
       .addCase(fetchWorkspaceInvitations.rejected, (state, action) => {
         state.loading = false;
+        state.listError = action.payload || "Unable to load invitations";
         state.error = action.payload || "Unable to load invitations";
       })
       .addCase(createWorkspaceInvitation.pending, (state) => {

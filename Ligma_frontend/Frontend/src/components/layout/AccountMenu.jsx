@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { LogOut, MonitorX } from "lucide-react";
@@ -43,7 +43,7 @@ export default function AccountMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[color:var(--border)] bg-[color:var(--surface)] px-2 py-1.5 text-left transition-colors hover:border-[color:var(--primary)]/50 focus:outline-none">
+      <DropdownMenuTrigger aria-label={`Account of ${user?.name || "you"}`} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[color:var(--border)] bg-[color:var(--surface)] px-2 py-1.5 text-left transition-colors hover:border-[color:var(--primary)]/50 focus:outline-none">
         <Avatar className="size-7">
           <AvatarFallback className="bg-[color:var(--primary)] text-[color:var(--primary-foreground)] text-xs font-semibold">
             {initials}
@@ -77,7 +77,7 @@ export default function AccountMenu() {
 
         {/* Theme toggle inside menu */}
         <div className="px-3 py-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--foreground-muted)] mb-2">Appearance</p>
+          <p className="mb-2 text-[14px] font-medium">Appearance</p>
           <ThemeToggle variant="segment" />
         </div>
 

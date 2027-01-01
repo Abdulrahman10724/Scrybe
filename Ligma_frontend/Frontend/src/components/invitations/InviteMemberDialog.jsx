@@ -1,117 +1,132 @@
-import React, { useEffect, useMemo } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Copy, Link2 } from "lucide-react";
+import { Check, Copy } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
-import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Input } from "../ui/input";
-import { clearInvitationCreateResult, createWorkspaceInvitation } from "../../redux/invitationSlice";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { FormError, FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { ASSIGNABLE_ROLES, ROLE_HELP } from "@/lib/workspace/members";
+import { clearInvitationCreateResult, createWorkspaceInvitation } from "@/redux/invitationSlice";
 
 const schema = z.object({
-  email: z.string().trim().email("Please enter a valid email address"),
-  role: z.enum(["Contributor", "Viewer"]),
+  email: z.string().trim().email("Enter a valid email address"),
+  role: z.enum(ASSIGNABLE_ROLES),
 });
 
-export default function InviteMemberDialog({ workspaceId, open, onOpenChange, onCreated }) {
+function InviteForm({ workspaceId, onClose, onCreated }) {
   const dispatch = useDispatch();
-  const { saving, createResult, error } = useSelector((state) => state.invitations);
-
-  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm({
+  const [failure, setFailure] = useState(null);
+  const { register, handleSubmit, formState } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { email: "", role: "Contributor" },
   });
+  const { errors, isSubmitting } = formState;
 
-  const inviteLink = createResult?.inviteLink || "";
-
-  useEffect(() => {
-    if (!open) {
-      reset({ email: "", role: "Contributor" });
-      dispatch(clearInvitationCreateResult());
-    }
-  }, [dispatch, open, reset]);
-
-  const role = watch("role");
-
-  const roleOptions = useMemo(() => [
-    { value: "Contributor", label: "Contributor" },
-    { value: "Viewer", label: "Viewer" },
-  ], []);
-
-  const onSubmit = async (values) => {
-    if (!workspaceId) return;
-  const result = await dispatch(createWorkspaceInvitation({ workspaceId, payload: values }));
-  if (createWorkspaceInvitation.fulfilled.match(result)) {
-    toast.success("Invitation email sent successfully");
-    onCreated?.();
-  }
-  };
-
-  const copyInviteLink = async () => {
-    if (!inviteLink) {
+  const submit = handleSubmit(async (values) => {
+    setFailure(null);
+    const result = await dispatch(createWorkspaceInvitation({ workspaceId, payload: values }));
+    if (!createWorkspaceInvitation.fulfilled.match(result)) {
+      setFailure(result.payload || "The invitation was not created. Try again.");
       return;
     }
+    toast.success("Invitation email sent");
+    onCreated?.();
+  });
 
-    await navigator.clipboard.writeText(inviteLink);
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-4">
+      {failure && <FormError>{failure}</FormError>}
+      <FormField label="Email" error={errors.email}>
+        {(field) => (
+          <Input {...field} {...register("email")} type="email" autoFocus autoComplete="off" placeholder="name@company.com" className="h-11 text-[16px]" />
+        )}
+      </FormField>
+      <fieldset className="grid gap-1.5">
+        <legend className="mb-1.5 text-[15px] font-medium">Role</legend>
+        {ASSIGNABLE_ROLES.map((role) => (
+          <label key={role} className="role-option">
+            <input type="radio" value={role} {...register("role")} />
+            <span>
+              <span className="block text-[15px] font-medium">{role}</span>
+              <span className="block text-[14px] text-[color:var(--foreground-muted)]">{ROLE_HELP[role]}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <DialogFooter>
+        <Button type="button" variant="outline" size="lg" onClick={onClose}>Cancel</Button>
+        <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? "Sending" : "Send invitation"}</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function InviteLink({ link, onAnother, onClose }) {
+  const linkRef = useRef(null);
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      linkRef.current?.select();
+      toast.error("Copying is blocked here. The link is selected, press Ctrl+C.");
+    }
   };
 
   return (
+    <div className="grid gap-4">
+      <FormField label="Invitation link">
+        {(field) => (
+          <div className="flex gap-2">
+            <Input {...field} ref={linkRef} readOnly value={link} onFocus={(event) => event.target.select()} className="h-11 text-[15px]" />
+            <Button type="button" size="lg" onClick={copy} className="w-28">
+              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+              <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+            </Button>
+          </div>
+        )}
+      </FormField>
+      <DialogFooter>
+        <Button type="button" variant="outline" size="lg" onClick={onAnother}>Invite another</Button>
+        <Button type="button" size="lg" onClick={onClose}>Done</Button>
+      </DialogFooter>
+    </div>
+  );
+}
+
+export default function InviteMemberDialog({ workspaceId, open, onOpenChange, onCreated }) {
+  const dispatch = useDispatch();
+  const inviteLink = useSelector((state) => state.invitations.createResult?.inviteLink);
+
+  useEffect(() => {
+    if (!open) dispatch(clearInvitationCreateResult());
+  }, [dispatch, open]);
+
+  const close = () => onOpenChange(false);
+
+  return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Invite member</DialogTitle>
-          <DialogDescription>Create a secure invitation link for this workspace.</DialogDescription>
+          <DialogTitle>{inviteLink ? "The invitation is on its way" : "Invite member"}</DialogTitle>
+          <DialogDescription>
+            {inviteLink ? "You can also send this link yourself. It works once, for that person." : "They get an email with a link to join this workspace."}
+          </DialogDescription>
         </DialogHeader>
-
-        {error ? <div className="rounded-lg border border-[color:var(--danger)]/20 bg-[color:var(--danger)]/10 px-4 py-3 text-sm text-[color:var(--danger)]">{error}</div> : null}
-
-        {createResult?.inviteLink ? (
-          <div className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-primary)] p-4">
-            <p className="text-sm font-semibold text-[color:var(--text-primary)]">Invitation link created</p>
-            <p className="mt-2 break-all rounded-lg border border-[color:var(--border)] bg-[color:var(--bg-surface)] px-3 py-2 text-sm text-[color:var(--text-secondary)]">{createResult.inviteLink}</p>
-            <div className="mt-3 flex gap-2">
-              <Button type="button" variant="outline" onClick={copyInviteLink}>
-                <Copy className="mr-2 h-4 w-4" /> Copy link
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => dispatch(clearInvitationCreateResult())}>
-                Create another
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--text-secondary)]">Invite email</label>
-            <Input placeholder="name@company.com" {...register("email")} disabled={saving} />
-            {errors.email ? <p className="mt-1 text-xs text-[color:var(--danger)]">{errors.email.message}</p> : null}
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--text-secondary)]">Role</label>
-            <div className="grid grid-cols-2 gap-2">
-              {roleOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => reset({ email: watch("email"), role: option.value })}
-                  className={`rounded-lg border px-3 py-2 text-sm transition-colors ${role === option.value ? "border-[color:var(--accent)] bg-[color:var(--accent)]/10 text-[color:var(--accent)]" : "border-[color:var(--border)] bg-[color:var(--bg-surface)] text-[color:var(--text-primary)] hover:border-[color:var(--accent)]"}`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <input type="hidden" {...register("role")} />
-            {errors.role ? <p className="mt-1 text-xs text-[color:var(--danger)]">{errors.role.message}</p> : null}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Creating..." : "Create invitation"}</Button>
-          </DialogFooter>
-        </form>
+        {inviteLink ? (
+          <InviteLink link={inviteLink} onAnother={() => dispatch(clearInvitationCreateResult())} onClose={close} />
+        ) : (
+          <InviteForm workspaceId={workspaceId} onClose={close} onCreated={onCreated} />
+        )}
       </DialogContent>
     </Dialog>
   );

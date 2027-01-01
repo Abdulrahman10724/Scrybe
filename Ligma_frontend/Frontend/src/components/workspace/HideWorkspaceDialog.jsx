@@ -1,48 +1,42 @@
 import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { toast } from "sonner";
-import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { hideWorkspace, unhideWorkspace } from "../../redux/workspaceSlice";
 
-export default function HideWorkspaceDialog({ workspace, open, onOpenChange, onSuccess, mode = "hide" }) {
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { hideWorkspace } from "@/redux/workspaceSlice";
+
+export default function HideWorkspaceDialog({ workspace, open, onOpenChange, onSuccess }) {
   const dispatch = useDispatch();
   const [saving, setSaving] = useState(false);
-  const isHide = mode === "hide";
 
-  const handleConfirm = async () => {
-    if (!workspace) return;
+  const hide = async () => {
     setSaving(true);
-    const thunk = isHide ? hideWorkspace : unhideWorkspace;
-    const result = await dispatch(thunk(workspace.id));
+    const result = await dispatch(hideWorkspace(workspace.id));
     setSaving(false);
-    if (thunk.fulfilled.match(result)) {
-      toast.success(isHide ? "Workspace hidden" : "Workspace unhidden");
-      onOpenChange(false);
-      onSuccess?.();
-    } else {
-      toast.error(result.payload || `Failed to ${mode} workspace`);
+    if (!hideWorkspace.fulfilled.match(result)) {
+      toast.error(result.payload || "The workspace was not hidden. Try again.");
+      return;
     }
+    toast.success(`${workspace.title} is hidden`);
+    onOpenChange(false);
+    onSuccess?.();
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{isHide ? "Hide workspace?" : "Unhide workspace?"}</DialogTitle>
+          <DialogTitle>Hide {workspace?.title}?</DialogTitle>
           <DialogDescription>
-            {isHide ? (
-              <>This will hide <span className="font-semibold text-[color:var(--text-primary)]">{workspace?.title}</span> from your dashboard. Nothing is deleted — you can unhide it anytime.</>
-            ) : (
-              <>This will bring <span className="font-semibold text-[color:var(--text-primary)]">{workspace?.title}</span> back to your main dashboard.</>
-            )}
+            It leaves your list, and only yours. Nothing is deleted, and you can bring it back from Hidden at any time.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleConfirm} disabled={saving}>
-            {saving ? "Saving..." : "Yes"}
-          </Button>
+          <Button variant="outline" size="lg" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button size="lg" onClick={hide} disabled={saving}>{saving ? "Hiding" : "Hide workspace"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

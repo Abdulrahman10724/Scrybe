@@ -1,69 +1,67 @@
-import React, { useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
-import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
-import { createWorkspace } from "../../redux/workspaceSlice";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { FormError, FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { workspaceSchema } from "@/lib/workspace/schema";
+import { createWorkspace } from "@/redux/workspaceSlice";
 
-const schema = z.object({
-  title: z.string().trim().min(2, "Workspace name must be at least 2 characters long"),
-  description: z.string().trim().max(500, "Description must be 500 characters or less").optional(),
-});
-
-export default function CreateWorkspaceDialog({ open, onOpenChange }) {
+function WorkspaceForm({ onClose }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { saving, activeWorkspace } = useSelector((state) => state.workspace);
-
-  const { register, handleSubmit, reset, formState: { errors } } = useForm({
-    resolver: zodResolver(schema),
+  const [failure, setFailure] = useState(null);
+  const { register, handleSubmit, formState } = useForm({
+    resolver: zodResolver(workspaceSchema),
     defaultValues: { title: "", description: "" },
   });
+  const { errors, isSubmitting } = formState;
 
-  useEffect(() => {
-    if (activeWorkspace && !open) {
-      reset({ title: "", description: "" });
-    }
-  }, [activeWorkspace, open, reset]);
-
-  const onSubmit = async (values) => {
+  const submit = handleSubmit(async (values) => {
+    setFailure(null);
     const result = await dispatch(createWorkspace(values));
-    if (createWorkspace.fulfilled.match(result)) {
-      const workspace = result.payload?.data?.workspace;
-      onOpenChange(false);
-      if (workspace?.id) {
-        navigate(`/workspace/${workspace.id}/canvas`);
-      }
+    if (!createWorkspace.fulfilled.match(result)) {
+      setFailure(result.payload || "The workspace was not created. Try again.");
+      return;
     }
-  };
+    onClose();
+    const id = result.payload?.data?.workspace?.id;
+    if (id) navigate(`/workspace/${id}/canvas`);
+  });
 
   return (
+    <form onSubmit={submit} noValidate className="grid gap-4">
+      {failure && <FormError>{failure}</FormError>}
+      <FormField label="Name" error={errors.title}>
+        {(field) => <Input {...field} {...register("title")} autoFocus autoComplete="off" placeholder="Spring launch" className="h-11 text-[16px]" />}
+      </FormField>
+      <FormField label="What is it for? (optional)" error={errors.description}>
+        {(field) => <Textarea {...field} {...register("description")} className="min-h-24 text-[16px]" />}
+      </FormField>
+      <DialogFooter>
+        <Button type="button" variant="outline" size="lg" onClick={onClose}>Cancel</Button>
+        <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? "Creating" : "Create workspace"}</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export default function CreateWorkspaceDialog({ open, onOpenChange }) {
+  return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Create workspace</DialogTitle>
-          <DialogDescription>Set up a new collaborative space for your team.</DialogDescription>
+          <DialogTitle>New workspace</DialogTitle>
+          <DialogDescription>You can invite people once it is made.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-          <div>
-            <Input placeholder="Workspace name" {...register("title")} />
-            {errors.title ? <p className="mt-1 text-xs text-[color:var(--danger)]">{errors.title.message}</p> : null}
-          </div>
-          <div>
-            <Textarea rows={4} placeholder="Description" {...register("description")} />
-            {errors.description ? <p className="mt-1 text-xs text-[color:var(--danger)]">{errors.description.message}</p> : null}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Creating..." : "Create workspace"}</Button>
-          </DialogFooter>
-        </form>
+        <WorkspaceForm onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );

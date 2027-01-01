@@ -3,7 +3,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { Bell, Check, X } from "lucide-react";
 
-import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { acceptMyInvitationById, fetchMyPendingInvitations, rejectMyInvitationById } from "../../redux/invitationSlice";
 import { fetchWorkspaces } from "../../redux/workspaceSlice";
@@ -52,7 +51,7 @@ export default function InvitationInboxMenu() {
 
   return (
     <DropdownMenu onOpenChange={(open) => { if (open) dispatch(fetchMyPendingInvitations({ force: true })); }}>
-      <DropdownMenuTrigger className="relative inline-flex cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-2.5 shadow-sm transition-colors hover:border-[color:var(--accent)] focus:outline-none">
+      <DropdownMenuTrigger aria-label={inbox.length ? `Invitations, ${inbox.length} waiting` : "Invitations"} className="relative inline-flex cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-2.5 shadow-sm transition-colors hover:border-[color:var(--accent)] focus:outline-none">
         <Bell className="h-4 w-4 text-[color:var(--text-primary)]" />
         {inbox.length > 0 ? (
           <span className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[color:var(--danger)] px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -61,34 +60,32 @@ export default function InvitationInboxMenu() {
         ) : null}
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" sideOffset={10} className="w-96 p-3">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-semibold text-[color:var(--text-primary)]">Invitation inbox</p>
-            <p className="text-xs text-[color:var(--text-secondary)]">Pending invitations across your workspaces</p>
-          </div>
-          <span className="text-xs text-[color:var(--text-secondary)]">{inbox.length} pending</span>
+      <DropdownMenuContent align="end" sideOffset={10} className="w-96 max-w-[calc(100vw-1.5rem)] p-4">
+        <div className="mb-3 flex items-baseline justify-between gap-4">
+          <p className="text-[17px] font-semibold">Invitation inbox</p>
+          <span className="text-[14px] text-[color:var(--foreground-muted)]">{inbox.length} pending</span>
         </div>
 
-        {inboxLoading ? (
-          <p className="py-6 text-sm text-[color:var(--text-secondary)]">Loading invitations...</p>
-        ) : inbox.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[color:var(--border)] bg-[color:var(--bg-primary)] p-5 text-sm text-[color:var(--text-secondary)]">
-            No pending invitations.
-          </div>
+        {inbox.length === 0 ? (
+          <p className="text-[15px] text-[color:var(--foreground-muted)]">
+            {inboxLoading ? "Loading invitations" : "No invitations. When someone invites you to a workspace, it lands here."}
+          </p>
         ) : (
           <div className="grid gap-3">
             {inbox.map((invitation) => (
-              <div key={invitation.id} className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-primary)] p-3">
-                <p className="text-sm font-semibold text-[color:var(--text-primary)]">{invitation.workspaceTitle}</p>
-                <p className="text-xs text-[color:var(--text-secondary)]">{invitation.email} · {invitation.role}</p>
+              <div key={invitation.id} className="envelope !min-h-0">
+                <div className="flex items-start justify-between gap-4">
+                  <p className="min-w-0 pt-1 font-[family-name:var(--font-hand)] text-[18px] leading-snug [overflow-wrap:anywhere]">{invitation.workspaceTitle}</p>
+                  <span className="postage">{invitation.role}</span>
+                </div>
+                <p className="mt-1 text-[14px] [overflow-wrap:anywhere]">{invitation.email}</p>
                 <div className="mt-3 flex gap-2">
-                  <Button size="sm" className="flex-1" onClick={() => handleAccept(invitation)}>
-                    <Check className="mr-1.5 h-4 w-4" /> Accept
-                  </Button>
-                  <Button size="sm" variant="outline" className="flex-1" onClick={() => handleReject(invitation)}>
-                    <X className="mr-1.5 h-4 w-4" /> Reject
-                  </Button>
+                  <button type="button" onClick={() => handleAccept(invitation)} className="note-button inline-flex items-center gap-1.5">
+                    <Check aria-hidden="true" className="h-4 w-4" /> Accept
+                  </button>
+                  <button type="button" onClick={() => handleReject(invitation)} className="note-button is-quiet inline-flex items-center gap-1.5">
+                    <X aria-hidden="true" className="h-4 w-4" /> Reject
+                  </button>
                 </div>
               </div>
             ))}
