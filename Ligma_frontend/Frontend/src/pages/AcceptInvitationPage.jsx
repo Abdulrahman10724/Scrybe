@@ -1,185 +1,110 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useParams, useLocation, Link } from "react-router-dom";
-import { Check, LogIn, UserPlus, XCircle } from "lucide-react";
-import { Button } from "../components/ui/button";
-import { fetchWorkspaces } from "../redux/workspaceSlice";
+import { Check, LogIn, UserPlus, X } from "lucide-react";
+
+import { AddressedEnvelope } from "@/components/auth/AddressedEnvelope";
+import { AuthDesk } from "@/components/auth/AuthDesk";
+import { FormError } from "@/components/ui/form-field";
 import {
-  fetchInvitationByToken,
   acceptInvitationByToken,
-  rejectInvitationByToken,
   clearCurrentInvitation,
-} from "../redux/invitationSlice";
+  fetchInvitationByToken,
+  rejectInvitationByToken,
+} from "@/redux/invitationSlice";
+import { fetchWorkspaces } from "@/redux/workspaceSlice";
+
+const STATUS_MESSAGES = {
+  Accepted: "You've already accepted this invitation.",
+  Rejected: "You've already declined this invitation.",
+  Expired: "This invitation has expired.",
+  Revoked: "This invitation has been revoked.",
+};
+const STAMPS = {
+  Accepted: { stamp: "Accepted", tone: "good" },
+  Rejected: { stamp: "Declined", tone: "bad" },
+  Expired: { stamp: "Expired", tone: "bad" },
+  Revoked: { stamp: "Revoked", tone: "bad" },
+};
+
+// What this person can do with the invitation: answer it, read why not, or sign in first.
+function InvitationActions({ invitation, isRecipient, isAuthenticated, onAccept, onDecline }) {
+  const location = useLocation();
+  if (!isAuthenticated) {
+    return (
+      <div className="auth-actions">
+        <Link to="/login" state={{ from: location }} className="ink-button auth-button"><LogIn size={18} aria-hidden="true" /> Sign in</Link>
+        <Link to="/register" state={{ from: location }} className="paper-button"><UserPlus size={18} aria-hidden="true" /> Create account</Link>
+      </div>
+    );
+  }
+  if (!isRecipient) {
+    return <p className="auth-lead">This invitation is assigned to <b>{invitation.email}</b>. Sign in with that account to continue.</p>;
+  }
+  if (invitation.status === "Pending") {
+    return (
+      <div className="auth-actions">
+        <button type="button" className="ink-button auth-button" onClick={onAccept}><Check size={18} aria-hidden="true" /> Accept invitation</button>
+        <button type="button" className="paper-button" onClick={onDecline}><X size={18} aria-hidden="true" /> Decline</button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="auth-lead"><b>{STATUS_MESSAGES[invitation.status] || "This invitation is no longer active."}</b></p>
+      {invitation.status === "Accepted" && (
+        <div className="auth-actions"><Link to={`/workspace/${invitation.workspaceId}/settings`} replace className="ink-button auth-button">Go to workspace</Link></div>
+      )}
+    </>
+  );
+}
 
 export default function AcceptInvitationPage() {
   const { token } = useParams();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { currentInvitation, publicLoading, error } = useSelector(
-    (state) => state.invitations,
-  );
+  const { currentInvitation: invitation, publicLoading, error } = useSelector((state) => state.invitations);
   const { user, isAuthenticated } = useSelector((state) => state.auth);
+  const isRecipient = isAuthenticated && user?.email?.toLowerCase() === invitation?.email?.toLowerCase();
 
   useEffect(() => {
-    if (token) {
-      dispatch(fetchInvitationByToken(token));
-    }
-
+    if (token) dispatch(fetchInvitationByToken(token));
     return () => {
       dispatch(clearCurrentInvitation());
     };
   }, [dispatch, token]);
 
-  const handleAccept = async () => {
+  const accept = async () => {
     const result = await dispatch(acceptInvitationByToken(token));
-    if (acceptInvitationByToken.fulfilled.match(result)) {
-      dispatch(fetchWorkspaces());
-      const workspaceId = result.payload?.data?.workspace?.id;
-      if (workspaceId) {
-        navigate(`/workspace/${workspaceId}/settings`, { replace: true });
-      }
-    }
+    if (!acceptInvitationByToken.fulfilled.match(result)) return;
+    dispatch(fetchWorkspaces());
+    const workspaceId = result.payload?.data?.workspace?.id;
+    if (workspaceId) navigate(`/workspace/${workspaceId}/settings`, { replace: true });
   };
-
-  const handleReject = async () => {
+  const decline = async () => {
     const result = await dispatch(rejectInvitationByToken(token));
-    if (rejectInvitationByToken.fulfilled.match(result)) {
-      navigate("/dashboard", { replace: true });
-    }
+    if (rejectInvitationByToken.fulfilled.match(result)) navigate("/dashboard", { replace: true });
   };
 
-  const invitation = currentInvitation;
-  const invitationEmail = invitation?.email || "";
-  const isRecipient =
-    isAuthenticated &&
-    user?.email?.toLowerCase() === invitationEmail.toLowerCase();
-  const canRespond = isRecipient && invitation?.status === "Pending";
-
-  const STATUS_MESSAGES = {
-    Accepted: "You've already accepted this invitation.",
-    Rejected: "You've already declined this invitation.",
-    Expired: "This invitation has expired.",
-    Revoked: "This invitation has been revoked.",
-  };
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4 text-[color:var(--text-primary)]">
-      <div className="w-full max-w-lg rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-8 shadow-sm text-left">
-        <h2 className="text-3xl font-bold text-[color:var(--accent)]">
-          Workspace invitation
-        </h2>
-        <p className="mt-2 text-sm text-[color:var(--text-secondary)]">
-          Review the invitation before joining the workspace.
-        </p>
-
-        {publicLoading ? (
-          <p className="mt-6 text-sm text-[color:var(--text-secondary)]">
-            Loading invitation...
-          </p>
-        ) : null}
-        {error ? (
-          <div className="mt-6 rounded-lg border border-[color:var(--danger)]/20 bg-[color:var(--danger)]/10 px-4 py-3 text-sm text-[color:var(--danger)]">
-            {error}
-          </div>
-        ) : null}
-
-        {invitation ? (
-          <div className="mt-6 rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-primary)] p-5">
-            <p className="text-xs uppercase tracking-[0.2em] text-[color:var(--text-secondary)]">
-              Workspace
-            </p>
-            <h3 className="mt-1 text-xl font-semibold text-[color:var(--text-primary)]">
-              {invitation.workspaceTitle}
-            </h3>
-            <div className="mt-4 grid gap-2 text-sm text-[color:var(--text-secondary)]">
-              <p>
-                <span className="font-medium text-[color:var(--text-primary)]">
-                  Invitee:
-                </span>{" "}
-                {invitation.email}
-              </p>
-              <p>
-                <span className="font-medium text-[color:var(--text-primary)]">
-                  Role:
-                </span>{" "}
-                {invitation.role}
-              </p>
-              <p>
-                <span className="font-medium text-[color:var(--text-primary)]">
-                  Status:
-                </span>{" "}
-                {invitation.status}
-              </p>
-            </div>
-
-            {canRespond ? (
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button className="flex-1" onClick={handleAccept}>
-                  <Check className="mr-2 h-4 w-4" /> Accept invitation
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={handleReject}
-                >
-                  <XCircle className="mr-2 h-4 w-4" /> Decline
-                </Button>
-              </div>
-            ) : isRecipient && invitation?.status !== "Pending" ? (
-              <div className="mt-6 rounded-lg border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-4 text-sm text-[color:var(--text-secondary)]">
-                <p className="font-medium text-[color:var(--text-primary)]">
-                  {STATUS_MESSAGES[invitation.status] ||
-                    "This invitation is no longer active."}
-                </p>
-                {invitation.status === "Accepted" && (
-                  <Button
-                    className="mt-3"
-                    onClick={() =>
-                      navigate(
-                        `/workspace/${invitation.workspaceId}/settings`,
-                        { replace: true },
-                      )
-                    }
-                  >
-                    Go to workspace
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <div className="mt-6 rounded-lg border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-4 text-sm text-[color:var(--text-secondary)]">
-                {isAuthenticated ? (
-                  <p>
-                    This invitation is assigned to{" "}
-                    <span className="font-medium text-[color:var(--text-primary)]">
-                      {invitationEmail}
-                    </span>
-                    . Sign in with that account to continue.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-3 sm:flex-row">
-                    <Link
-                      to="/login"
-                      state={{ from: location }}
-                      className="inline-flex flex-1 items-center justify-center rounded-md bg-[color:var(--accent)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[color:var(--accent-hover)]"
-                    >
-                      <LogIn className="mr-2 h-4 w-4" /> Sign in
-                    </Link>
-                    <Link
-                      to="/register"
-                      state={{ from: location }}
-                      className="inline-flex flex-1 items-center justify-center rounded-md border border-[color:var(--border)] px-4 py-2.5 text-sm font-medium text-[color:var(--text-primary)] hover:border-[color:var(--accent)]"
-                    >
-                      <UserPlus className="mr-2 h-4 w-4" /> Create account
-                    </Link>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        ) : null}
-
-     
-      </div>
-    </div>
+    <AuthDesk
+      object={<AddressedEnvelope to={invitation?.email || "Somebody on your team"} postage={invitation?.role} {...STAMPS[invitation?.status]} />}
+      title={invitation ? `Join ${invitation.workspaceTitle}` : "Workspace invitation"}
+      lead={publicLoading ? <span role="status">Loading invitation…</span> : "Review the invitation before joining the workspace."}
+    >
+      {error && <div className="mt-5"><FormError>{error}</FormError></div>}
+      {invitation && (
+        <>
+          <dl className="auth-facts">
+            <dt>Workspace</dt><dd>{invitation.workspaceTitle}</dd>
+            <dt>Invitee</dt><dd>{invitation.email}</dd>
+            <dt>Role</dt><dd>{invitation.role}</dd>
+            <dt>Status</dt><dd>{invitation.status}</dd>
+          </dl>
+          <InvitationActions invitation={invitation} isRecipient={isRecipient} isAuthenticated={isAuthenticated} onAccept={accept} onDecline={decline} />
+        </>
+      )}
+      {error && !invitation && <div className="auth-actions"><Link to="/" className="paper-button">Go to home page</Link></div>}
+    </AuthDesk>
   );
 }
