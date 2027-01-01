@@ -1,0 +1,329 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   LANDING — one big cutting mat and a camera that scrolling moves over it.
+   Loaded with the landing page only.
+   ───────────────────────────────────────────────────────────────────────────── */
+.landing { background: var(--background); color: var(--foreground); }
+.landing :focus-visible { outline-color: var(--note); }
+.landing footer :focus-visible { outline-color: var(--primary); }
+
+/* ── Tabs on the edge ── */
+.landing-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  display: flex;
+  height: 60px;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0 20px;
+  box-shadow: 0 3px 8px -2px rgba(0, 0, 0, 0.45);
+}
+.landing-nav > div { height: 60px; }
+.landing-nav .paper-tab.is-brand { margin-right: 14px; }
+.landing-tabs { display: none; gap: 4px; }
+.landing-theme { width: 44px; height: 44px; border: 0; background: transparent; color: var(--mat-ink); }
+.landing-theme:hover { background: var(--mat); color: var(--mat-ink); }
+.mat-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--mat-ink);
+  font-size: 15px;
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+.mat-link:hover { text-decoration: underline; }
+.landing .desk-open { white-space: nowrap; }
+.landing-menu-button { display: grid; width: 44px; height: 44px; cursor: pointer; place-items: center; border-radius: 5px; color: var(--mat-ink); }
+.landing-menu-button:hover { background: var(--mat); }
+.landing-menu { position: fixed; inset: 66px 12px auto auto; width: min(300px, calc(100vw - 24px)); padding: 12px; }
+.landing-menu a { display: flex; min-height: 48px; align-items: center; padding: 0 12px; border-radius: 3px; font-size: 18px; }
+.landing-menu a:hover { background: var(--surface-hover); }
+.landing-menu [role="radiogroup"] { display: flex; margin-top: 10px; }
+.landing-menu [role="radio"] { min-height: 44px; flex: 1; justify-content: center; font-size: 15px; }
+.landing-menu .landing-menu-login { display: none; }
+@media (max-width: 339px) { .landing-nav .landing-login { display: none; } .landing-menu .landing-menu-login { display: flex; } }
+.landing-menu :focus-visible { outline-color: var(--primary); }
+@media (min-width: 860px) { .landing-tabs { display: flex; } .landing-menu-button { display: none; } }
+@media (max-width: 859px) { .landing-theme { display: none; } }
+@media (max-width: 420px) { .landing-nav { padding: 0 8px 0 12px; } }
+
+/* ── The journey ── */
+.journey { position: relative; }
+.journey-screen { position: sticky; top: 0; height: 100svh; overflow: clip; }
+.journey-mat { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.big-mat { position: absolute; border-radius: 26px; box-shadow: 0 0 0 10px var(--mat-deep), 0 40px 60px -20px rgba(0, 0, 0, 0.6); }
+.scene-anchor { position: absolute; left: 0; width: 1px; height: 1px; }
+.mat-print { position: absolute; inset: 0; fill: none; stroke: var(--mat-line); stroke-width: 1.5; }
+.mat-print text { fill: var(--mat-ink); stroke: none; font-size: 13px; opacity: 0.55; text-anchor: middle; }
+
+.station { position: relative; color: var(--mat-ink); }
+.has-camera .station { position: absolute; }
+.station h2 { font-size: clamp(38px, 4.5vw, 76px); font-weight: 700; letter-spacing: -0.035em; line-height: 0.98; text-wrap: balance; }
+.landing .lead { max-width: 30em; margin-top: 20px; font-size: clamp(17px, 1.35vw, 21px); line-height: 1.5; text-wrap: pretty; }
+.small-print { margin-top: 20px; font-size: 15px; opacity: 0.9; }
+
+.big-tab {
+  display: inline-flex;
+  min-height: 56px;
+  align-items: center;
+  padding: 0 26px;
+  border-radius: 5px;
+  background: var(--note);
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.25), 0 12px 14px -8px rgba(0, 0, 0, 0.6);
+  color: var(--note-ink);
+  font-size: 19px;
+  font-weight: 700;
+  transition: translate 200ms cubic-bezier(0.3, 1.5, 0.5, 1), rotate 200ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.big-tab:hover { rotate: -1.2deg; translate: 0 -3px; }
+.big-tab:active { rotate: 0deg; translate: 0 1px; }
+
+/* ── Notes ── */
+.desk-paper {
+  position: relative;
+  padding: 15px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 12px -8px rgba(0, 0, 0, 0.6);
+  color: #14211E;
+  font-family: var(--font-hand);
+  font-weight: 500;
+  line-height: 1.25;
+  transition: rotate 240ms cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 200ms, scale 200ms;
+}
+/* The gum along the top, and a corner that has come loose */
+.desk-paper::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(90, 60, 0, 0.17), transparent 24px); pointer-events: none; }
+.desk-paper::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.75), rgba(90, 60, 0, 0.3) 50%, var(--mat) 51%);
+  pointer-events: none;
+}
+.desk-paper p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.desk-paper textarea { display: block; width: 100%; height: 100%; background: transparent; font: inherit; line-height: inherit; outline: none; overflow: hidden; resize: none; }
+.desk-paper textarea::placeholder { color: #14211E; opacity: 0.72; }
+.desk-paper:focus-within { outline: 3px solid var(--mat-ink); outline-offset: 4px; }
+.desk-paper.is-movable { cursor: grab; touch-action: none; }
+.desk-paper.is-lifted { z-index: 4; cursor: grabbing; scale: 1.05; box-shadow: 0 3px 4px rgba(0, 0, 0, 0.2), 0 34px 26px -12px rgba(0, 0, 0, 0.55); }
+.desk-paper.is-lifted textarea { cursor: grabbing; }
+
+/* The place a note has on a scene. A dashed outline stays when it has left. */
+.note-place { position: relative; width: 208px; height: 168px; }
+.note-place::before { content: ""; position: absolute; inset: 2px; border: 2px dashed color-mix(in srgb, var(--mat-ink) 45%, transparent); border-radius: 3px; }
+.station[data-note-here] .note-place::before { opacity: 0; }
+.station:not([data-note-here]) .companion,
+.station:not([data-note-here]) .padlock,
+.station.is-write:not([data-note-here]) .is-mine { visibility: hidden; }
+.travelling-note { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; will-change: transform; }
+.travelling-note[data-flying] { visibility: visible; }
+.travelling-note .desk-paper { box-shadow: 0 3px 4px rgba(0, 0, 0, 0.2), 0 40px 30px -14px rgba(0, 0, 0, 0.55); }
+
+/* ── A scene with things on it ── */
+.desk-scene { position: absolute; inset: 0; }
+.desk-scene .desk-paper { position: absolute; }
+.desk-shapes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.desk-scene.is-live { pointer-events: none; }
+.desk-scene.is-live .desk-paper, .desk-scene.is-placing { pointer-events: auto; }
+.desk-scene.is-placing { z-index: 2; cursor: crosshair; touch-action: none; }
+.desk-scene.is-placing .desk-paper { pointer-events: none; }
+
+/* ── 1. Write ── */
+.write-copy { position: relative; }
+.station h1 { font-size: clamp(54px, 7.6vw, 138px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.93; }
+.paper-line { display: flex; flex-wrap: wrap; gap: 0 0.2em; }
+.paper-word {
+  position: relative;
+  display: inline-block;
+  color: #FCFCF9;
+  animation: word-lands 620ms cubic-bezier(0.2, 1.1, 0.35, 1) backwards;
+  animation-delay: calc(var(--i) * 65ms);
+}
+.paper-word > span { display: inline-block; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)) drop-shadow(0 9px 7px rgba(0, 0, 0, 0.28)); }
+.paper-word:nth-child(even) { rotate: 1deg; }
+.paper-word:nth-child(3n + 1) { rotate: -1deg; }
+.has-camera .paper-word { cursor: grab; }
+.has-camera .paper-word:active { cursor: grabbing; }
+.paper-word.is-note { margin-left: 0.04em; color: #14211E; font-family: var(--font-hand); font-weight: 600; letter-spacing: -0.03em; rotate: -3deg; }
+.paper-word.is-note > span { padding: 0 0.2em 0.1em; background: linear-gradient(178deg, #F2C52E, #FFD84A 20%); }
+@keyframes word-lands { from { translate: 0 -60vh; rotate: -14deg; } }
+
+.has-camera .write-copy { position: absolute; top: calc(50% + 14px); left: 5vw; width: 52vw; transform: translateY(-50%); }
+.landing .write-copy .lead { margin-top: 34px; }
+.has-camera .write-copy .big-tab { position: relative; }
+.write-copy .lead + div { margin-top: 30px; }
+.has-camera .write-mat { position: absolute; inset: 0; pointer-events: none; }
+.write-tools { display: grid; justify-items: center; gap: 10px; }
+.has-camera .write-tools { position: absolute; right: 5vw; bottom: 30px; z-index: 3; justify-items: end; }
+.tool-hint { min-height: 22px; font-size: 15px; }
+
+/* Ayesha draws her circle while the page settles. */
+.is-arriving .desk-shapes > :is(ellipse, path, rect) { stroke-dasharray: 1; }
+.is-arriving .desk-shapes > ellipse:first-of-type { animation: ink-draws 900ms 1100ms ease-in-out backwards; }
+@keyframes ink-draws { from { stroke-dashoffset: 1; } }
+.arrive-ayesha { top: 78%; left: 90%; animation: cursor-arrives 1900ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards; }
+@keyframes cursor-arrives { 0% { translate: 120px 180px; } 55% { translate: 60px -90px; } 78% { translate: -130px -60px; } }
+
+.person-cursor { position: absolute; z-index: 5; display: block; width: 0; height: 0; pointer-events: none; }
+.person-cursor svg { display: block; max-width: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4)); }
+.person-cursor b, .own-cursor b {
+  position: absolute;
+  top: 19px;
+  left: 14px;
+  padding: 1px 8px 2px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: #14211E;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ── 2. Nobody files anything ── */
+.try-slip {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--mat-ink) 45%, transparent);
+  border-radius: 4px;
+  background: var(--mat-deep);
+  font-family: var(--font-hand);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms;
+}
+.try-slip:hover { border-color: var(--mat-ink); }
+.verdict { display: flex; min-height: 44px; align-items: center; justify-content: center; margin-top: 26px; }
+.verdict .masking-tape { padding: 7px 18px 8px; font-size: 17px; line-height: 1.25; text-align: center; text-wrap: balance; rotate: -1deg; animation: tape-down 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes tape-down { from { opacity: 0; scale: 1.15; translate: 0 -10px; } }
+.homes { display: grid; }
+.home-sheet {
+  --paper: #FCFCF9;
+  position: relative;
+  display: flex;
+  min-height: 104px;
+  align-items: flex-start;
+  gap: 13px;
+  margin-top: -10px;
+  padding: 18px 22px 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -3px 8px -2px rgba(0, 0, 0, 0.35);
+  color: #14211E;
+  transition: translate 420ms cubic-bezier(0.3, 1.4, 0.5, 1), rotate 420ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.home-sheet > svg { flex: none; margin-top: 1px; }
+.home-sheet:last-child { border-radius: 4px; box-shadow: 0 -3px 8px -2px rgba(0, 0, 0, 0.35), 0 18px 18px -10px rgba(0, 0, 0, 0.6); }
+.home-sheet:nth-child(2) { --paper: #F7D9C9; }
+.home-sheet:nth-child(3) { --paper: #9CCBEA; }
+.home-sheet:nth-child(4) { --paper: #C9E59B; }
+.home-sheet:nth-child(5) { --paper: #EFE6C4; }
+.home-text { margin-top: 5px; font-size: 15px; overflow-wrap: anywhere; }
+.home-sheet[aria-current] { translate: -44px 0; rotate: -1.2deg; }
+.home-sheet[aria-current] .home-text { font-family: var(--font-hand); font-size: 18px; font-weight: 500; }
+
+/* ── 3. The team ── */
+.team-stage { position: relative; }
+.team-note { position: relative; }
+.team-ring { position: absolute; z-index: 1; top: -44px; left: -58px; width: 324px; overflow: visible; pointer-events: none; }
+.team-ring path { fill: none; stroke: #FF9A83; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; }
+.team-ayesha { top: 180px; left: 28px; }
+.team-bilal { top: 176px; left: 214px; }
+.desk-paper.is-found { animation: found 700ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+@keyframes found { 0%, 60% { outline: 4px solid #8FD0FF; outline-offset: 6px; } 30% { scale: 1.14; } }
+.team-chat { display: flex; min-height: 400px; flex-direction: column; padding: 20px 22px; }
+.landing .team-chat :focus-visible { outline-color: var(--primary); }
+.chat-name { margin-bottom: 4px; font-size: 14px; color: var(--foreground-secondary); }
+.chat-slip { display: inline-block; max-width: 100%; padding: 9px 14px 11px; background: var(--paper); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 7px 8px -6px rgba(0, 0, 0, 0.45); color: #14211E; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; text-align: left; }
+.own-cursor { --ink: var(--note); position: absolute; top: 0; left: 0; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 150ms; }
+
+/* Once, when you arrive: Bilal moves the note, Ayesha circles it. */
+.team-stage[data-active] .team-carry { animation: carried 2600ms 300ms cubic-bezier(0.4, 0, 0.3, 1) backwards; }
+.team-stage[data-active] .team-bilal { animation: bilal-carries 2600ms 300ms cubic-bezier(0.4, 0, 0.3, 1) backwards; }
+.team-stage[data-active] .team-ring path { animation: ink-draws 1100ms 3000ms ease-in-out backwards; }
+.team-stage[data-active] .team-ayesha { animation: ayesha-circles 1500ms 2600ms ease-in-out backwards; }
+@keyframes carried { 0%, 22% { translate: 0 0; } 62% { translate: 74px -52px; rotate: 4deg; } 88%, 100% { translate: 0 0; } }
+@keyframes bilal-carries { 0% { translate: 190px 150px; } 22% { translate: 0 0; } 62% { translate: 74px -52px; } 88%, 100% { translate: 0 0; } }
+@keyframes ayesha-circles {
+  0% { translate: -190px 150px; }
+  28% { translate: 10px -6px; }
+  44% { translate: -48px -112px; }
+  60% { translate: 118px -196px; }
+  76% { translate: 232px -96px; }
+}
+
+/* ── 4. Rights ── */
+.rights-note { display: grid; justify-items: center; }
+.padlock { position: absolute; top: -20px; right: -20px; z-index: 2; display: grid; width: 52px; height: 52px; place-items: center; border-radius: 50%; background: #14211E; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5); color: #FFFFFF; animation: tape-down 300ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+.desk-paper.is-closed { cursor: not-allowed; }
+.is-refused { animation: refused 320ms ease-out; }
+@keyframes refused { 20% { translate: -9px 0; } 45% { translate: 8px 0; } 70% { translate: -5px 0; } }
+.landing .mat-button:disabled { cursor: default; opacity: 0.5; }
+
+/* ── 5. History ── */
+.history-board {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: 10px;
+  outline: 2px solid var(--mat-line);
+  background-color: var(--mat-deep);
+  background-image: linear-gradient(var(--mat-line) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.history-board .desk-paper { animation: none; }
+.history-tape { position: relative; color: #14211E; }
+.moment { min-width: 250px; }
+
+/* ── The whole mat ── */
+.overview-words { position: absolute; inset: auto 0 4.5vh; display: grid; justify-items: center; color: var(--foreground); opacity: 0; text-align: center; translate: 0 26px; transition: opacity 220ms, translate 420ms cubic-bezier(0.3, 1.3, 0.5, 1); pointer-events: none; }
+.overview-words[data-shown] { opacity: 1; translate: 0 0; transition-delay: 220ms; }
+.overview-words h2 { font-size: clamp(34px, 4.2vw, 68px); font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
+.overview-words .lead { margin-top: 10px; }
+
+/* ── 6. Start ── */
+.start-note { position: relative; }
+.next-place { position: absolute; top: 46px; left: 232px; width: 208px; height: 168px; border: 2px dashed color-mix(in srgb, var(--mat-ink) 45%, transparent); border-radius: 3px; rotate: 2deg; }
+.cut-sheet { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.cut-half { position: absolute; inset: 9% 6%; display: grid; place-items: center; background: #FFD84A; color: #14211E; }
+.cut-half.is-top { clip-path: inset(0 0 50% 0); }
+.cut-half.is-bottom { clip-path: inset(50% 0 0 0); }
+.cut-words { display: grid; justify-items: center; font-size: clamp(90px, 15vw, 270px); font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; }
+.cut-slit { position: absolute; top: calc(50% - 1.5px); left: 6%; width: 88%; height: 3px; background: #14211E; transform-origin: 0 50%; }
+.cut-track { position: absolute; top: calc(50% - 50px); left: 6%; width: 88%; }
+.cut-knife { overflow: visible; filter: drop-shadow(0 14px 8px rgba(0, 0, 0, 0.35)); }
+
+/* ── With the camera: every scene fills the screen ── */
+.has-camera .is-how-it-works, .has-camera .is-rights, .has-camera .is-start, .has-camera .team-stage {
+  display: grid;
+  align-items: center;
+  gap: 4vw;
+  padding: 84px 5vw 30px;
+}
+.has-camera .is-how-it-works { grid-template-columns: minmax(0, 1.05fr) 300px minmax(300px, 0.85fr); }
+.has-camera .sort-note { display: grid; justify-items: center; }
+.has-camera .team-stage { height: 100%; grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr) minmax(310px, 380px); }
+.has-camera .team-note { justify-self: center; }
+.has-camera .is-rights { grid-template-columns: minmax(360px, 0.85fr) minmax(0, 1fr); padding-right: 9vw; }
+.has-camera .is-start { grid-template-columns: minmax(440px, 0.9fr) minmax(0, 1fr); padding-right: 8vw; }
+.has-camera .start-note { justify-self: center; width: 440px; height: 230px; }
+.has-camera .is-time-travel { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; align-items: center; gap: 0 4vw; padding: 78px 5vw 24px; }
+.history-copy { display: grid; gap: 34px; }
+.has-camera .history-tape { grid-column: 1 / -1; margin-inline: -5vw; padding-top: 74px; }
+
+/* ── Without it: the scenes follow each other down the page ── */
+.journey:not(.has-camera) { overflow-x: clip; padding-top: 60px; }
+.journey:not(.has-camera) .station { max-width: 760px; margin-inline: auto; padding: 56px 20px; scroll-margin-top: 60px; }
+.journey:not(.has-camera) .is-write { padding-top: 40px; }
+.journey:not(.has-camera) .write-mat { position: relative; height: 470px; margin-top: 26px; overflow: hidden; border: 2px solid var(--mat-line); border-radius: 10px; }
+.journey:not(.has-camera) .write-tools { margin-top: 12px; }
+.journey:not(.has-camera) :is(.sort-note, .team-note, .start-note) { width: fit-content; margin: 44px auto; }
+.journey:not(.has-camera) .homes { margin-top: 20px; padding-left: 20px; }
+.journey:not(.has-camera) .home-sheet { min-height: 88px; }
+.journey:not(.has-camera) .home-sheet[aria-current] { translate: -18px 0; }
+.journey:not(.has-camera) .rights-note { margin-bottom: 40px; }
+.journey:not(.has-camera) .history-board { margin-top: 28px; }
+.journey:not(.has-camera) .history-tape { margin: 100px -20px 0; }
+.journey:not(.has-camera) .next-place, .journey:not(.has-camera) .own-cursor { display: none; }
+.journey:not(.has-camera) .team-chat { min-height: 360px; }
