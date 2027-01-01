@@ -1,7 +1,14 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { snapArrowVector } from "../../components/canvas/canvasConfig";
-import { createCanvasNode } from "../../redux/canvasSlice";
-import { toast } from "sonner";
+import { getDraftAttrs, getDraftGeometry } from "../../lib/canvas/draft-geometry";
+
+// What teammates receive while something is being drawn. The server only
+// relays node types, so a zone travels as a rectangle.
+const toRemoteDraft = ({ tool, start, current }) => ({
+  tool: tool === "zone" ? "rectangle" : tool,
+  start,
+  current,
+});
 
 export default function useCanvasTools(ctx) {
   const {
@@ -10,11 +17,9 @@ export default function useCanvasTools(ctx) {
     getCanvasPoint,
     editingNodeId,
     setSelectedNodeIds,
-    setEditingNodeId,
-    setArrowDraft,
-    arrowDraftRef,
     emit,
     workspaceId,
+    creationDraft,
     setCreationDraft,
     creationDraftRef,
     handleEditorSave,
@@ -22,68 +27,51 @@ export default function useCanvasTools(ctx) {
     isShiftPressed,
     localCursorRafRef,
     setLocalCursor,
-    arrowShapeRef,
+    setIsPointerOnStage,
     stageRef,
     draftEmitTimerRef,
-    draftRectRef,
-    draftPolygonRef,
-    draftTextRectRef,
+    draftShapeRef,
     draftTextLabelRef,
-    draftCircleRef,
-    draftLineRef,
     commitCreationDraft,
-    buildPresetData,
-    dispatch,
     setActiveTool,
     lastTouchRef,
     lastPinchRef,
     setViewport,
   } = ctx;
 
+  // Stop sharing the draft; a late timer must not show it again.
+  const clearSharedDraft = useCallback(() => {
+    clearTimeout(draftEmitTimerRef.current);
+    draftEmitTimerRef.current = null;
+    emit("canvas:draft", { workspaceId, draft: null });
+  }, [draftEmitTimerRef, emit, workspaceId]);
+
+  const cancelDraft = useCallback(() => {
+    if (!creationDraftRef.current) return;
+    creationDraftRef.current = null;
+    setCreationDraft(null);
+    clearSharedDraft();
+  }, [clearSharedDraft, creationDraftRef, setCreationDraft]);
+
   const handleStagePointerDown = useCallback(
     async (e) => {
-      if (!canEditCanvas) {
-        return;
-      }
+      if (!canEditCanvas || e.target !== e.target.getStage()) return;
 
-      if (e.target !== e.target.getStage()) {
-        return;
-      }
+      // The first press outside an open editor only saves and closes it.
       if (editingNodeId) {
-        await handleEditorSave();
-      }
-      const point = getCanvasPoint();
-      if (!point) return;
-
-      if (activeTool === "arrow") {
-        setSelectedNodeIds([]);
-        setEditingNodeId(null);
-        setCreationDraft(null);
-        creationDraftRef.current = null;
-        setArrowDraft({ start: point, end: point });
-        arrowDraftRef.current = { start: point, end: point };
-        return;
-      }
-
-      if (activeTool === "select") {
-        setSelectedNodeIds([]);
-        setEditingNodeId(null);
+        if (await handleEditorSave()) setSelectedNodeIds([]);
         return;
       }
 
       setSelectedNodeIds([]);
-      setEditingNodeId(null);
-      setArrowDraft(null);
-      arrowDraftRef.current = null;
-      emit("canvas:draft", { workspaceId, draft: null });
-      setCreationDraft({ tool: activeTool, start: point, current: point });
-      creationDraftRef.current = {
-        tool: activeTool,
-        start: point,
-        current: point,
-      };
+      const point = getCanvasPoint();
+      if (activeTool === "select" || !point) return;
+
+      const draft = { tool: activeTool, start: point, current: point };
+      creationDraftRef.current = draft;
+      setCreationDraft(draft);
     },
-    [activeTool, canEditCanvas, getCanvasPoint, arrowDraftRef, creationDraftRef, setArrowDraft, setCreationDraft, setEditingNodeId, setSelectedNodeIds],
+    [activeTool, canEditCanvas, editingNodeId, getCanvasPoint, handleEditorSave, creationDraftRef, setCreationDraft, setSelectedNodeIds],
   );
 
   const handleStagePointerMove = useCallback(() => {
@@ -96,121 +84,78 @@ export default function useCanvasTools(ctx) {
       localCursorRafRef.current = requestAnimationFrame(() => {
         localCursorRafRef.current = null;
         setLocalCursor(point);
+        setIsPointerOnStage(true);
       });
     }
 
-    const arrowState = arrowDraftRef.current;
-    if (arrowState && activeTool === "arrow") {
-      const rawDx = point.x - arrowState.start.x;
-      const rawDy = point.y - arrowState.start.y;
-      const { dx: snappedDx, dy: snappedDy } = snapArrowVector(rawDx, rawDy, isShiftPressed);
+    const draft = creationDraftRef.current;
+    if (!draft) return;
 
-      arrowDraftRef.current = {
-        start: arrowState.start,
-        end: { x: arrowState.start.x + snappedDx, y: arrowState.start.y + snappedDy },
-      };
-      arrowShapeRef.current?.setAttrs({ points: [0, 0, snappedDx, snappedDy] });
-      stageRef.current?.batchDraw();
-
-      if (!draftEmitTimerRef.current) {
-        draftEmitTimerRef.current = setTimeout(() => {
-          emit("canvas:draft", {
-            workspaceId,
-            draft: { type: "arrow", start: arrowState.start, end: point },
-          });
-          draftEmitTimerRef.current = null;
-        }, 50);
-      }
+    const { tool, start } = draft;
+    let current = point;
+    if (tool === "arrow") {
+      const { dx, dy } = snapArrowVector(point.x - start.x, point.y - start.y, isShiftPressed);
+      current = { x: start.x + dx, y: start.y + dy };
     }
+    creationDraftRef.current = { tool, start, current };
 
-    const draftState = creationDraftRef.current;
-    if (draftState) {
-      creationDraftRef.current = { ...draftState, current: point };
+    const geometry = getDraftGeometry(tool, start, current);
+    draftShapeRef.current?.setAttrs(getDraftAttrs(tool, geometry));
+    draftTextLabelRef.current?.setAttrs({ x: geometry.x + 8, y: geometry.y + 8 });
+    stageRef.current?.batchDraw();
 
-      const { tool, start } = draftState;
-      const width = Math.max(24, Math.abs(point.x - start.x));
-      const height = Math.max(24, Math.abs(point.y - start.y));
-      const left = Math.min(start.x, point.x);
-      const top = Math.min(start.y, point.y);
-
-      if (tool === "sticky" || tool === "rectangle") {
-        draftRectRef.current?.setAttrs({ x: left, y: top, width, height });
-      } else if (tool === "diamond" || tool === "triangle") {
-        const points =
-          tool === "diamond"
-            ? [width / 2, 0, width, height / 2, width / 2, height, 0, height / 2]
-            : [width / 2, 0, width, height, 0, height];
-        draftPolygonRef.current?.setAttrs({ x: left, y: top, points });
-      } else if (tool === "text") {
-        const boxW = Math.max(width, 180);
-        const boxH = Math.max(height, 48);
-        draftTextRectRef.current?.setAttrs({ x: left, y: top, width: boxW, height: boxH });
-        draftTextLabelRef.current?.setAttrs({
-          x: left + 12, y: top + 10, width: boxW - 24, height: boxH - 20,
-        });
-      } else if (tool === "circle") {
-        const radius = Math.max(width, height) / 2;
-        draftCircleRef.current?.setAttrs({
-          x: left + width / 2, y: top + height / 2, radius,
-        });
-      } else if (tool === "line") {
-        draftLineRef.current?.setAttrs({
-          points: [0, 0, point.x - start.x, point.y - start.y],
-        });
-      }
-
-      stageRef.current?.batchDraw();
-
-      if (!draftEmitTimerRef.current) {
-        draftEmitTimerRef.current = setTimeout(() => {
-          emit("canvas:draft", { workspaceId, draft: { ...draftState, current: point } });
-          draftEmitTimerRef.current = null;
-        }, 50);
-      }
+    if (!draftEmitTimerRef.current) {
+      draftEmitTimerRef.current = setTimeout(() => {
+        draftEmitTimerRef.current = null;
+        if (creationDraftRef.current) {
+          emit("canvas:draft", { workspaceId, draft: toRemoteDraft(creationDraftRef.current) });
+        }
+      }, 50);
     }
-  }, [activeTool, emitCursorPosition, getCanvasPoint, isShiftPressed, emit, workspaceId, arrowDraftRef, arrowShapeRef, creationDraftRef, draftCircleRef, draftEmitTimerRef, draftLineRef, draftPolygonRef, draftRectRef, draftTextLabelRef, draftTextRectRef, localCursorRafRef, setLocalCursor, stageRef]);
+  }, [emitCursorPosition, getCanvasPoint, isShiftPressed, emit, workspaceId, creationDraftRef, draftEmitTimerRef, draftShapeRef, draftTextLabelRef, localCursorRafRef, setIsPointerOnStage, setLocalCursor, stageRef]);
 
-    const handleStagePointerUp = useCallback(async () => {
-    if (!canEditCanvas) return;
+  const handlePointerLeave = useCallback(() => {
+    if (localCursorRafRef.current) {
+      cancelAnimationFrame(localCursorRafRef.current);
+      localCursorRafRef.current = null;
+    }
+    setIsPointerOnStage(false);
+  }, [localCursorRafRef, setIsPointerOnStage]);
 
-    const arrowState = arrowDraftRef.current;
-    if (arrowState && activeTool === "arrow") {
-      const dx = arrowState.end.x - arrowState.start.x;
-      const dy = arrowState.end.y - arrowState.start.y;
-      if (Math.abs(dx) + Math.abs(dy) < 6) {
-        setArrowDraft(null);
-        arrowDraftRef.current = null;
-        return;
-      }
+  const handleStagePointerUp = useCallback(async () => {
+    const draft = creationDraftRef.current;
+    if (!draft) return;
 
-      const payload = {
-        type: "arrow",
-        x: Math.round(arrowState.start.x),
-        y: Math.round(arrowState.start.y),
-        data: buildPresetData("arrow", { dx: Math.round(dx), dy: Math.round(dy) }),
-      };
+    creationDraftRef.current = null;
+    clearSharedDraft();
+    setActiveTool("select");
 
-      const result = await dispatch(createCanvasNode({ workspaceId, payload }));
-      if (createCanvasNode.rejected.match(result)) {
-        toast.error(result.payload || "Failed to create node");
-      }
-
-      setArrowDraft(null);
-      arrowDraftRef.current = null;
-      setActiveTool("select");
+    // A zone stays on screen as drawn until it has been named.
+    if (draft.tool === "zone") {
+      setCreationDraft({ ...draft, isPlaced: true });
       return;
     }
+    // The drawn shape stays until the saved one replaces it.
+    setCreationDraft(draft);
+    await commitCreationDraft(draft);
+    setCreationDraft(null);
+  }, [clearSharedDraft, commitCreationDraft, creationDraftRef, setActiveTool, setCreationDraft]);
 
-    const draft = creationDraftRef.current;
-    if (draft) {
-      setCreationDraft(null);
-      creationDraftRef.current = null;
-      emit("canvas:draft", { workspaceId, draft: null });
-      await commitCreationDraft(draft);
-      setActiveTool("select");
-    }
-  }, [activeTool, buildPresetData, canEditCanvas, commitCreationDraft, dispatch, workspaceId, emit, arrowDraftRef, creationDraftRef, setActiveTool, setArrowDraft, setCreationDraft]);
-
+  // Releasing outside the stage (over the toolbar, say) ends the drawing too;
+  // Escape cancels it.
+  const isDrawing = Boolean(creationDraft) && !creationDraft.isPlaced;
+  useEffect(() => {
+    if (!isDrawing) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") cancelDraft();
+    };
+    window.addEventListener("mouseup", handleStagePointerUp);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mouseup", handleStagePointerUp);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [cancelDraft, handleStagePointerUp, isDrawing]);
 
   // Touch ke baad browser fake mouse events bhi bhejta hai, unhe ignore karo (double node na bane)
   const isEmulatedMouse = () => Date.now() - lastTouchRef.current < 800;
@@ -220,17 +165,14 @@ export default function useCanvasTools(ctx) {
       lastTouchRef.current = Date.now();
       if (e.evt.touches.length >= 2) {
         // 2 ungli = pinch zoom: koi bhi draw cancel
-        setCreationDraft(null);
-        creationDraftRef.current = null;
-        setArrowDraft(null);
-        arrowDraftRef.current = null;
+        cancelDraft();
         stageRef.current?.stopDrag();
         lastPinchRef.current = null;
         return;
       }
       handleStagePointerDown(e);
     },
-    [handleStagePointerDown, arrowDraftRef, creationDraftRef, lastPinchRef, lastTouchRef, setArrowDraft, setCreationDraft, stageRef],
+    [cancelDraft, handleStagePointerDown, lastPinchRef, lastTouchRef, stageRef],
   );
 
   const handleTouchMove = useCallback(
@@ -286,31 +228,21 @@ export default function useCanvasTools(ctx) {
     [handleStagePointerUp, lastPinchRef, lastTouchRef],
   );
 
-  // Stage click → place node (if tool !== select)
+  // A click on the empty mat clears the selection. While text is being
+  // edited, handleStagePointerDown does it once the text is saved.
   const handleStageClick = useCallback(
     (e) => {
-      // Only fire on direct stage click (not on child shapes)
-      if (e.target !== e.target.getStage()) {
-        return;
-      }
-
-      if (activeTool === "arrow") {
-        return;
-      }
-
-      if (activeTool === "select") {
-        setSelectedNodeIds([]);
-        setEditingNodeId(null);
-        return;
-      }
+      if (e.target !== e.target.getStage()) return;
+      if (activeTool === "select" && !editingNodeId) setSelectedNodeIds([]);
     },
-    [activeTool, setEditingNodeId, setSelectedNodeIds],
+    [activeTool, editingNodeId, setSelectedNodeIds],
   );
 
   return {
     handleStagePointerDown,
     handleStagePointerMove,
     handleStagePointerUp,
+    handlePointerLeave,
     isEmulatedMouse,
     handleTouchStart,
     handleTouchMove,

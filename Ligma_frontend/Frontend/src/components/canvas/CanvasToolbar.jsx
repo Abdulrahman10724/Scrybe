@@ -1,112 +1,95 @@
 import React from "react";
 import {
-  ArrowRight,
   Circle,
   Diamond,
   Lock,
   MousePointer2,
-  Minus,
-  Settings2,
+  MoveUpRight,
+  Slash,
   Square,
+  SquareDashed,
   StickyNote,
   Triangle,
   Type,
   Unlock,
+  UserLock,
 } from "lucide-react";
 
-const TOOLS = [
-  { id: "select", label: "Select", icon: MousePointer2 },
-  { id: "sticky", label: "Sticky", icon: StickyNote },
-  { id: "text", label: "Text", icon: Type },
-  { id: "rectangle", label: "Rect", icon: Square },
-  { id: "circle", label: "Circle", icon: Circle },
-  { id: "arrow", label: "Arrow", icon: ArrowRight },
-  { id: "diamond", label: "Diamond", icon: Diamond },
-  { id: "triangle", label: "Triangle", icon: Triangle },
-  { id: "line", label: "Line", icon: Minus },
+const TOOL_GROUPS = [
+  [
+    { id: "select", label: "Select", icon: MousePointer2 },
+    { id: "sticky", label: "Note", icon: StickyNote },
+    { id: "text", label: "Text", icon: Type },
+  ],
+  [
+    { id: "rectangle", label: "Rectangle", icon: Square },
+    { id: "circle", label: "Circle", icon: Circle },
+    { id: "diamond", label: "Diamond", icon: Diamond },
+    { id: "triangle", label: "Triangle", icon: Triangle },
+  ],
+  [
+    { id: "arrow", label: "Arrow", icon: MoveUpRight },
+    { id: "line", label: "Line", icon: Slash },
+  ],
+  [{ id: "zone", label: "Zone", icon: SquareDashed }],
 ];
 
-function CanvasToolbar({
-  activeTool,
-  onToolChange,
-  activeColor,
-  onColorChange,
-  canEdit,
-  selectedNode,
-  isLead,
-  onToggleLock,
-  onOpenPermissions,
-}) {
-  const tools = canEdit ? TOOLS : TOOLS.filter((tool) => tool.id === "select");
+const ACTION_CLASS =
+  "flex h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[5px] px-3 text-sm transition-colors hover:bg-white/10";
+
+const Divider = () => <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-white/20 max-sm:hidden" />;
+
+function CanvasToolbar({ activeTool, onToolChange, canEdit, selectedNode, isLead, onToggleLock, onOpenPermissions }) {
+  const isLocked = Boolean(selectedNode?.locked);
+
+  if (!canEdit) {
+    return (
+      <p className="tool-tray absolute bottom-3 left-1/2 z-20 -translate-x-1/2 px-4 py-2 text-sm lg:bottom-5">
+        You can view this desk
+      </p>
+    );
+  }
 
   return (
     <div
-      className="absolute left-1/2 -translate-x-1/2 top-2 md:top-4 z-20
-        flex flex-row items-center gap-1.5 flex-nowrap
-        rounded-xl border border-[color:var(--border)] bg-[color:var(--surface)]
-        px-1.5 py-1 md:px-2 md:py-1.5 shadow-[var(--shadow-md)] backdrop-blur-sm
-        max-w-[calc(100vw-1rem)] overflow-x-auto overflow-y-hidden no-scrollbar"
-      style={{ touchAction: "pan-x" }}
+      role="toolbar"
+      aria-label="Drawing tools"
+      className="tool-tray no-scrollbar absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center p-1 max-lg:overflow-x-auto lg:bottom-5"
     >
-      {/* Tool buttons — hamesha horizontal row */}
-      <div className="flex flex-row flex-nowrap items-center gap-0.5 shrink-0">
-        {tools.map(({ id, label, icon: Icon }) => {
-          const isActive = activeTool === id;
-          return (
+      {TOOL_GROUPS.map((group, index) => (
+        <React.Fragment key={group[0].id}>
+          {index > 0 && <Divider />}
+          {group.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
-              onClick={() => onToolChange(id)}
-              title={label}
+              className="tool-button"
               aria-label={label}
-              aria-pressed={isActive}
-              className={[
-                "relative flex shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5",
-                "w-10 h-10 md:w-11 md:h-11 rounded-lg text-[10px] font-medium transition-all duration-150",
-                isActive
-                  ? "bg-[color:var(--primary-soft)] text-[color:var(--primary)]"
-                  : "text-[color:var(--foreground-muted)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--foreground)]",
-              ].join(" ")}
+              aria-pressed={activeTool === id}
+              onClick={() => onToolChange(id)}
             >
-              <Icon
-                className={`w-4 h-4 ${isActive ? "stroke-[2.2]" : "stroke-[1.8]"}`}
-              />
-              <span className="text-[8px] md:text-[9px] leading-none opacity-80">
-                {label}
-              </span>
+              <Icon className="h-5 w-5" strokeWidth={1.8} />
+              <span className="tool-name" aria-hidden="true">{label}</span>
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </React.Fragment>
+      ))}
 
-      {/* Lock + Permissions (Lead + selected node) */}
       {selectedNode && isLead && (
-        <div className="flex flex-row flex-nowrap items-center gap-1 shrink-0 border-l border-[color:var(--border)] pl-2">
-          <button
-            type="button"
-            onClick={onToggleLock}
-            title={selectedNode.locked ? "Unlock node" : "Lock node"}
-            className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[color:var(--border)] px-2 py-1.5 text-[11px] font-medium whitespace-nowrap text-[color:var(--foreground-secondary)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--foreground)] transition-colors"
-          >
-            {selectedNode.locked ? (
-              <Unlock className="h-3.5 w-3.5" />
-            ) : (
-              <Lock className="h-3.5 w-3.5" />
-            )}
-            {selectedNode.locked ? "Unlock" : "Lock"}
+        <>
+          <Divider />
+          <button type="button" className={ACTION_CLASS} onClick={onToggleLock}>
+            {isLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+            {isLocked ? "Unlock" : "Lock"}
           </button>
-          <button
-            type="button"
-            onClick={onOpenPermissions}
-            title="Edit permissions"
-            className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[color:var(--border)] px-2 py-1.5 text-[11px] font-medium whitespace-nowrap text-[color:var(--foreground-secondary)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--foreground)] transition-colors"
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-            Perms
+          <button type="button" className={ACTION_CLASS} onClick={onOpenPermissions}>
+            <UserLock className="h-4 w-4" />
+            Who can edit
           </button>
-        </div>
+        </>
       )}
     </div>
   );
 }
+
 export default React.memo(CanvasToolbar);

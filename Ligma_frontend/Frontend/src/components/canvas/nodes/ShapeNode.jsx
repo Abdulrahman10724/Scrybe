@@ -1,6 +1,10 @@
 import React from "react";
 import { Group, Rect, Circle, Text, Line } from "react-konva";
-import useInkColor, { isTransparentFill } from "../../../hooks/canvas/useInkColor";
+import LockBadge from "./LockBadge";
+import useHandFont from "../../../hooks/canvas/useHandFont";
+import { inkOnMat as ink, isTransparentFill } from "../../../lib/canvas/ink";
+import { getPolygonPoints } from "../../../lib/canvas/draft-geometry";
+import { SELECTION_COLOR } from "../../../lib/canvas/mat";
 
 const DEFAULTS = {
   rectangle: { width: 160, height: 100, fill: "#DBEAFE", stroke: "#3B82F6" },
@@ -9,17 +13,6 @@ const DEFAULTS = {
   triangle: { width: 160, height: 160, fill: "#FEE2E2", stroke: "#EF4444" },
 };
 
-function getPolygonPoints(type, width, height) {
-  if (type === "diamond") {
-    return [width / 2, 0, width, height / 2, width / 2, height, 0, height / 2];
-  }
-
-  if (type === "triangle") {
-    return [width / 2, 0, width, height, 0, height];
-  }
-
-  return [];
-}
 function ShapeNode({
   node,
   isSelected,
@@ -34,7 +27,7 @@ function ShapeNode({
   onMouseLeave,
   isEditing,
 }) {
-  const ink = useInkColor();
+  const fontFamily = useHandFont();
   const { x, y, type, data = {} } = node;
   // A filled shape keeps dark text; on a see-through one the canvas shows.
   const labelColor = isTransparentFill(data.fill) ? ink("#18181B") : "#18181B";
@@ -43,7 +36,7 @@ function ShapeNode({
   const handleDragEnd = (e) => onDragEnd(node.id, e.target.x(), e.target.y());
   const handleClick = () => onClick(node.id);
 
-  const selectionStroke = isSelected ? "#6366F1" : null;
+  const selectionStroke = isSelected ? SELECTION_COLOR : null;
   const selectionWidth = isSelected ? 2.5 : 0;
 
   if (type === "rectangle") {
@@ -91,27 +84,18 @@ function ShapeNode({
             x={8}
             y={8}
             width={width - 16}
+            height={height - 16}
+            align="center"
+            verticalAlign="middle"
             text={data.label}
-            fontSize={13}
-            fontFamily="Inter, system-ui, sans-serif"
+            fontSize={16}
+            fontFamily={fontFamily}
             fill={labelColor}
             wrap="word"
             listening={false}
           />
         )}
-        {isLocked && (
-          <Text
-            x={width - 52}
-            y={8}
-            width={44}
-            text="Locked"
-            fontSize={10}
-            fontFamily="Inter, system-ui, sans-serif"
-            fill="#991B1B"
-            align="right"
-            listening={false}
-          />
-        )}
+        {isLocked && <LockBadge x={width - 26} y={4} />}
       </Group>
     );
   }
@@ -158,11 +142,13 @@ function ShapeNode({
             return (
               <Text
                 x={-inscribedWidth / 2}
-                y={-9}
+                y={-inscribedWidth / 2}
                 width={inscribedWidth}
+                height={inscribedWidth}
+                verticalAlign="middle"
                 text={data.label}
-                fontSize={13}
-                fontFamily="Inter, system-ui, sans-serif"
+                fontSize={16}
+                fontFamily={fontFamily}
                 fill={labelColor}
                 align="center"
                 wrap="word"
@@ -170,19 +156,7 @@ function ShapeNode({
               />
             );
           })()}
-        {isLocked && (
-          <Text
-            x={-38}
-            y={-radius - 20}
-            width={76}
-            text="Locked"
-            fontSize={10}
-            fontFamily="Inter, system-ui, sans-serif"
-            fill="#991B1B"
-            align="center"
-            listening={false}
-          />
-        )}
+        {isLocked && <LockBadge x={radius * 0.7} y={-radius * 0.7} />}
       </Group>
     );
   }
@@ -238,26 +212,14 @@ function ShapeNode({
             y={Math.max(0, (height - 16) / 2)}
             width={width - 24}
             text={data.label}
-            fontSize={13}
-            fontFamily="Inter, system-ui, sans-serif"
+            fontSize={16}
+            fontFamily={fontFamily}
             fill={labelColor}
             align="center"
             wrap="word"
           />
         )}
-        {isLocked && (
-          <Text
-            x={width - 52}
-            y={8}
-            width={44}
-            text="Locked"
-            fontSize={10}
-            fontFamily="Inter, system-ui, sans-serif"
-            fill="#991B1B"
-            align="right"
-            listening={false}
-          />
-        )}
+        {isLocked && <LockBadge x={width - 26} y={4} />}
       </Group>
     );
   }

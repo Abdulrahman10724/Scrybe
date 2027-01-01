@@ -1,6 +1,9 @@
 import React from "react";
 import { Group, Arrow, Circle, Line, Text } from "react-konva";
-import useInkColor from "../../../hooks/canvas/useInkColor";
+import LockBadge from "./LockBadge";
+import useHandFont from "../../../hooks/canvas/useHandFont";
+import { inkOnMat as ink } from "../../../lib/canvas/ink";
+import { SELECTION_COLOR } from "../../../lib/canvas/mat";
 
 const IS_COARSE =
   typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
@@ -22,11 +25,11 @@ function ArrowNode({
   onMouseEnter,
   onMouseLeave,
 }) {
-  const ink = useInkColor();
+  const fontFamily = useHandFont();
   const { x, y, data = {} } = node;
   const dx = data.dx ?? 150;
   const dy = data.dy ?? 0;
-  const stroke = ink(data.color || "#6366F1");
+  const stroke = ink(data.color || "#ffffff");
   const strokeWidth = data.strokeWidth || 2;
   const isLocked = Boolean(permissions?.isLocked);
   const isLine = node.type === "line";
@@ -71,7 +74,7 @@ function ArrowNode({
 
           <Line
             points={[0, 0, dx, dy]}
-            stroke={isSelected ? "#4F46E5" : stroke}
+            stroke={isSelected ? SELECTION_COLOR : stroke}
             strokeWidth={isSelected ? Math.max(3, strokeWidth) : strokeWidth}
             lineCap="round"
             lineJoin="round"
@@ -91,9 +94,9 @@ function ArrowNode({
 
           <Arrow
             points={[0, 0, dx, dy]}
-            stroke={isSelected ? "#4F46E5" : stroke}
+            stroke={isSelected ? SELECTION_COLOR : stroke}
             strokeWidth={isSelected ? Math.max(3, strokeWidth) : strokeWidth}
-            fill={isSelected ? "#4F46E5" : stroke}
+            fill={isSelected ? SELECTION_COLOR : stroke}
             pointerLength={10}
             pointerWidth={8}
             listening={false}
@@ -104,31 +107,19 @@ function ArrowNode({
 
       {data.label && (
         <Text
-          x={dx / 2 - 40}
-          y={dy / 2 - 18}
-          width={80}
+          x={dx / 2 - 60}
+          y={dy / 2 - 22}
+          width={120}
           text={data.label}
-          fontSize={11}
-          fontFamily="Inter, system-ui, sans-serif"
-          fill="#71717A"
+          fontSize={14}
+          fontFamily={fontFamily}
+          fill="#F2F2F2"
           align="center"
           listening={false}
         />
       )}
 
-      {isLocked && (
-        <Text
-          x={dx / 2 - 28}
-          y={dy / 2 - 28}
-          width={56}
-          text="Locked"
-          fontSize={10}
-          fontFamily="Inter, system-ui, sans-serif"
-          fill="#991B1B"
-          align="center"
-          listening={false}
-        />
-      )}
+      {isLocked && <LockBadge x={dx / 2} y={dy / 2 - 22} />}
 
       {/* Endpoint handles — only when selected + editable, replaces box-Transformer */}
       {isSelected && canEdit && (
@@ -139,7 +130,7 @@ function ArrowNode({
             y={0}
             radius={HANDLE_RADIUS}
             fill="#FFFFFF"
-            stroke="#4F46E5"
+            stroke="#14211E"
             strokeWidth={2}
             draggable
             onDragStart={(e) => {
@@ -165,7 +156,7 @@ function ArrowNode({
             y={dy}
             radius={6}
             fill="#FFFFFF"
-            stroke="#4F46E5"
+            stroke="#14211E"
             strokeWidth={2}
             draggable
             onDragStart={(e) => {

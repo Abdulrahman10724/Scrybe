@@ -1,317 +1,111 @@
 import { Arrow, Circle, Line, Rect, Text } from "react-konva";
-import useInkColor from "../../../hooks/canvas/useInkColor";
+import NotePaper from "../nodes/NotePaper";
+import useHandFont from "../../../hooks/canvas/useHandFont";
+import { inkOnMat } from "../../../lib/canvas/ink";
+import { getDraftAttrs, getDraftGeometry } from "../../../lib/canvas/draft-geometry";
 
-// Previews while drawing: the local creation draft, arrow drafts and the
-// draft another user is drawing (all non-interactive).
+const REMOTE_COLOR = "#FFB868";
+const ZONE_COLOR = "#CBE8DC";
+
+// One shape that is not saved yet, drawn with the colours it will have.
+function DraftShape({ tool, start, current, data, scale, color, opacity, shapeRef, labelRef }) {
+  const fontFamily = useHandFont();
+  const geometry = getDraftGeometry(tool, start, current);
+  const stroke = color || inkOnMat(data.stroke || data.color || "#ffffff");
+  const shape = {
+    ref: shapeRef,
+    ...getDraftAttrs(tool, geometry),
+    stroke,
+    strokeWidth: Math.max(data.strokeWidth || 2, 1.5 / scale),
+    opacity: opacity * (data.opacity ?? 1),
+    listening: false,
+    perfectDrawEnabled: false,
+  };
+  const dash = [7 / scale, 5 / scale];
+
+  switch (tool) {
+    case "sticky":
+      return <NotePaper {...shape} fill={data.fill} lift={0.6} stroke={color} strokeWidth={color ? 2 / scale : 0} />;
+    case "zone":
+      return <Rect {...shape} stroke={color || ZONE_COLOR} fill="rgba(203,232,220,0.12)" strokeWidth={2 / scale} dash={dash} />;
+    case "rectangle":
+      return <Rect {...shape} fill={data.fill} cornerRadius={data.cornerRadius} />;
+    case "circle":
+      return <Circle {...shape} fill={data.fill} />;
+    case "diamond":
+    case "triangle":
+      return <Line {...shape} closed fill={data.fill} lineJoin="round" />;
+    case "line":
+      return <Line {...shape} lineCap="round" />;
+    case "arrow":
+      return <Arrow {...shape} fill={stroke} pointerLength={10} pointerWidth={8} lineCap="round" />;
+    case "text":
+      return (
+        <>
+          <Rect {...shape} strokeWidth={1.5 / scale} dash={dash} />
+          <Text
+            ref={labelRef}
+            x={geometry.x + 8}
+            y={geometry.y + 8}
+            text="Text"
+            fontSize={data.fontSize || 16}
+            fontFamily={fontFamily}
+            fill={stroke}
+            opacity={opacity}
+            listening={false}
+          />
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+// Everything that is not a saved node yet: the shape under the cursor before
+// the click, the one being drawn, and the one a teammate is drawing.
 export default function DraftShapes({
   activeTool,
   viewport,
+  ghostPoint,
   creationDraft,
-  arrowDraft,
-  arrowShapeRef,
   remoteDraft,
   buildPresetData,
-  draftRectRef,
-  draftPolygonRef,
-  draftTextRectRef,
+  draftShapeRef,
   draftTextLabelRef,
-  draftCircleRef,
-  draftLineRef,
 }) {
-  const ink = useInkColor();
+  const { scale } = viewport;
+  const remoteTool = remoteDraft?.tool || remoteDraft?.type;
+
   return (
     <>
-      {creationDraft &&
-        activeTool !== "arrow" &&
-        (() => {
-          const { tool, start } = creationDraft;
-          const draftData = buildPresetData(tool, {
-            width: 24,
-            height: 24,
-          });
-          const draftFill = draftData.fill || draftData.color || "#E5E7EB";
-          const draftStroke = ink(
-            draftData.stroke || draftData.color || "#A1A1AA",
-          );
-
-          return (
-            <>
-              {tool === "sticky" && (
-                <Rect
-                  ref={draftRectRef}
-                  x={start.x}
-                  y={start.y}
-                  width={24}
-                  height={24}
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  cornerRadius={10}
-                  opacity={0.7}
-                  listening={false}
-                />
-              )}
-              {tool === "rectangle" && (
-                <Rect
-                  ref={draftRectRef}
-                  x={start.x}
-                  y={start.y}
-                  width={24}
-                  height={24}
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  cornerRadius={8}
-                  opacity={0.7}
-                  listening={false}
-                />
-              )}
-              {(tool === "diamond" || tool === "triangle") && (
-                <Line
-                  ref={draftPolygonRef}
-                  x={start.x}
-                  y={start.y}
-                  points={
-                    tool === "diamond"
-                      ? [12, 0, 24, 12, 12, 24, 0, 12]
-                      : [12, 0, 24, 24, 0, 24]
-                  }
-                  closed
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  opacity={0.7}
-                  listening={false}
-                />
-              )}
-              {tool === "text" && (
-                <>
-                  <Rect
-                    ref={draftTextRectRef}
-                    x={start.x}
-                    y={start.y}
-                    width={180}
-                    height={48}
-                    fill="transparent"
-                    stroke={draftStroke}
-                    strokeWidth={1.5 / viewport.scale}
-                    dash={[6, 4]}
-                    cornerRadius={8}
-                    opacity={0.7}
-                    listening={false}
-                  />
-                  <Text
-                    ref={draftTextLabelRef}
-                    x={start.x + 12}
-                    y={start.y + 10}
-                    width={156}
-                    height={28}
-                    text="Text block"
-                    fontSize={16}
-                    fill={draftStroke}
-                    opacity={0.7}
-                    listening={false}
-                  />
-                </>
-              )}
-              {tool === "circle" && (
-                <Circle
-                  ref={draftCircleRef}
-                  x={start.x}
-                  y={start.y}
-                  radius={12}
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  opacity={0.7}
-                  listening={false}
-                />
-              )}
-              {tool === "line" && (
-                <Line
-                  ref={draftLineRef}
-                  x={start.x}
-                  y={start.y}
-                  points={[0, 0, 0, 0]}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  lineCap="round"
-                  lineJoin="round"
-                  opacity={0.7}
-                  listening={false}
-                />
-              )}
-            </>
-          );
-        })()}
-
-      {arrowDraft && activeTool === "arrow" && (
-        <Arrow
-          ref={arrowShapeRef}
-          x={arrowDraft.start.x}
-          y={arrowDraft.start.y}
-          points={[0, 0, 0, 0]}
-          stroke="#6366F1"
-          fill="#6366F1"
-          strokeWidth={2 / viewport.scale}
-          dash={[6, 4]}
-          pointerLength={10}
-          pointerWidth={8}
-          listening={false}
-        />
+      {ghostPoint && !creationDraft && activeTool !== "select" && (
+        <DraftShape tool={activeTool} start={ghostPoint} data={buildPresetData(activeTool)} scale={scale} opacity={0.6} />
       )}
-      {remoteDraft && remoteDraft.type === "arrow" && (
-        <Arrow
-          x={remoteDraft.start.x}
-          y={remoteDraft.start.y}
-          points={[
-            0,
-            0,
-            remoteDraft.end.x - remoteDraft.start.x,
-            remoteDraft.end.y - remoteDraft.start.y,
-          ]}
-          stroke="#F97316"
-          fill="#F97316"
-          strokeWidth={2 / viewport.scale}
-          dash={[6, 4]}
-          pointerLength={10}
-          pointerWidth={8}
-          opacity={0.7}
-          listening={false}
+
+      {creationDraft && (
+        <DraftShape
+          tool={creationDraft.tool}
+          start={creationDraft.start}
+          current={creationDraft.current}
+          data={buildPresetData(creationDraft.tool)}
+          scale={scale}
+          opacity={0.95}
+          shapeRef={draftShapeRef}
+          labelRef={draftTextLabelRef}
         />
       )}
 
-      {remoteDraft &&
-        remoteDraft.tool &&
-        (() => {
-          const current = remoteDraft.current || remoteDraft.start;
-          const left = Math.min(remoteDraft.start.x, current.x);
-          const top = Math.min(remoteDraft.start.y, current.y);
-          const width = Math.max(
-            24,
-            Math.abs(current.x - remoteDraft.start.x),
-          );
-          const height = Math.max(
-            24,
-            Math.abs(current.y - remoteDraft.start.y),
-          );
-          const draftData = buildPresetData(remoteDraft.tool, {
-            width,
-            height,
-          });
-          const draftFill = draftData.fill || draftData.color || "#FED7AA";
-          const draftStroke = "#F97316";
-          const lineDx = current.x - remoteDraft.start.x;
-          const lineDy = current.y - remoteDraft.start.y;
-
-          return (
-            <>
-              {remoteDraft.tool === "sticky" && (
-                <Rect
-                  x={left}
-                  y={top}
-                  width={width}
-                  height={height}
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  cornerRadius={10}
-                  opacity={0.6}
-                  listening={false}
-                />
-              )}
-              {remoteDraft.tool === "rectangle" && (
-                <Rect
-                  x={left}
-                  y={top}
-                  width={width}
-                  height={height}
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  cornerRadius={8}
-                  opacity={0.6}
-                  listening={false}
-                />
-              )}
-              {(remoteDraft.tool === "diamond" ||
-                remoteDraft.tool === "triangle") && (
-                <Line
-                  x={left}
-                  y={top}
-                  points={
-                    remoteDraft.tool === "diamond"
-                      ? [
-                          width / 2,
-                          0,
-                          width,
-                          height / 2,
-                          width / 2,
-                          height,
-                          0,
-                          height / 2,
-                        ]
-                      : [width / 2, 0, width, height, 0, height]
-                  }
-                  closed
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  opacity={0.6}
-                  listening={false}
-                />
-              )}
-              {remoteDraft.tool === "text" && (
-                <Rect
-                  x={left}
-                  y={top}
-                  width={Math.max(width, 180)}
-                  height={Math.max(height, 48)}
-                  fill="transparent"
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  cornerRadius={8}
-                  opacity={0.6}
-                  listening={false}
-                />
-              )}
-              {remoteDraft.tool === "circle" && (
-                <Circle
-                  x={left + width / 2}
-                  y={top + height / 2}
-                  radius={Math.max(width, height) / 2}
-                  fill={draftFill}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  opacity={0.6}
-                  listening={false}
-                />
-              )}
-              {remoteDraft.tool === "line" && (
-                <Line
-                  x={remoteDraft.start.x}
-                  y={remoteDraft.start.y}
-                  points={[0, 0, lineDx, lineDy]}
-                  stroke={draftStroke}
-                  strokeWidth={1.5 / viewport.scale}
-                  dash={[6, 4]}
-                  lineCap="round"
-                  lineJoin="round"
-                  opacity={0.6}
-                  listening={false}
-                />
-              )}
-            </>
-          );
-        })()}
+      {remoteTool && (
+        <DraftShape
+          tool={remoteTool}
+          start={remoteDraft.start}
+          current={remoteDraft.current || remoteDraft.end}
+          data={buildPresetData(remoteTool)}
+          scale={scale}
+          color={REMOTE_COLOR}
+          opacity={0.65}
+        />
+      )}
     </>
   );
 }

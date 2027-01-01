@@ -1,15 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { buildGridLines, getCanvasGridColor } from "../../components/canvas/canvasConfig";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useEmitThrottle } from "../useEmitThrottle";
 
 export default function useCanvasViewport(ctx) {
   const {
     emit,
     workspaceId,
-    setIsDarkMode,
     containerRef,
     setDimensions,
-    dimensions,
     viewport,
     stageRef,
     setViewport,
@@ -70,18 +67,6 @@ export default function useCanvasViewport(ctx) {
   );
 
 
-  // Detect dark mode
-  useEffect(() => {
-    const mql = window.matchMedia("(prefers-color-scheme: dark)");
-    setIsDarkMode(
-      mql.matches || document.documentElement.classList.contains("dark"),
-    );
-    const handler = (e) => setIsDarkMode(e.matches);
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, [setIsDarkMode]);
-
-
   // Fit stage to container
   useEffect(() => {
     const el = containerRef.current;
@@ -93,27 +78,6 @@ export default function useCanvasViewport(ctx) {
     setDimensions({ width: el.clientWidth, height: el.clientHeight });
     return () => ro.disconnect();
   }, [containerRef, setDimensions]);
-
-  const gridLines = useMemo(
-    () =>
-      buildGridLines(
-        dimensions.width,
-        dimensions.height,
-        viewport.scale,
-        viewport.x,
-        viewport.y,
-      ),
-    [
-      dimensions.width,
-      dimensions.height,
-      viewport.scale,
-      viewport.x,
-      viewport.y,
-    ],
-  );
-
-  // Re-compute from CSS property on each render (reactive to isDarkMode state changes)
-  const gridColor = getCanvasGridColor();
 
   const getCanvasPoint = useCallback(() => {
     const stage = stageRef.current;
@@ -163,8 +127,6 @@ export default function useCanvasViewport(ctx) {
   return {
     emitCursorPosition,
     commitViewport,
-    gridLines,
-    gridColor,
     getCanvasPoint,
     handleWheel,
   };

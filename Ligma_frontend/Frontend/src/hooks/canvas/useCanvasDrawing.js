@@ -1,10 +1,24 @@
 import { useCallback } from "react";
 import { DEFAULT_NODE_DATA } from "../../components/canvas/canvasConfig";
 import { createCanvasNode } from "../../redux/canvasSlice";
+import { getDraftGeometry } from "../../lib/canvas/draft-geometry";
 import { toast } from "sonner";
+
+// Tools whose text is typed right after they are placed.
+const WRITING_TOOLS = new Set(["sticky", "text"]);
+
+// The part of a draft's geometry each node type stores in its data.
+function getSizeData(tool, geometry) {
+  if (tool === "circle") return { radius: Math.round(geometry.radius) };
+  if (tool === "line" || tool === "arrow") {
+    return { dx: Math.round(geometry.dx), dy: Math.round(geometry.dy) };
+  }
+  return { width: Math.round(geometry.width), height: Math.round(geometry.height) };
+}
 
 export default function useCanvasDrawing(ctx) {
   const {
+    toolNoteColor,
     toolFillColor,
     toolStrokeColor,
     toolStrokeWidth,
@@ -12,158 +26,59 @@ export default function useCanvasDrawing(ctx) {
     toolOpacity,
     dispatch,
     workspaceId,
+    openNewNodeEditor,
   } = ctx;
 
+  // Data for a new node with the chosen colours, at its default size.
   const buildPresetData = useCallback(
-    (tool, size = {}) => {
-      const width = size.width && size.width >= 24 ? size.width : 0;
-      const height = size.height && size.height >= 24 ? size.height : 0;
-
-      if (tool === "sticky") {
-        return {
-          ...DEFAULT_NODE_DATA.sticky,
-          fill:
-            toolFillColor === "transparent"
-              ? DEFAULT_NODE_DATA.sticky.fill
-              : toolFillColor,
-          textColor: DEFAULT_NODE_DATA.sticky.textColor,
-          width: width || DEFAULT_NODE_DATA.sticky.width,
-          height: height || DEFAULT_NODE_DATA.sticky.height,
-        };
+    (tool) => {
+      const defaults = DEFAULT_NODE_DATA[tool] || {};
+      switch (tool) {
+        case "sticky":
+          return { ...defaults, fill: toolNoteColor };
+        case "text":
+          return { ...defaults, color: toolStrokeColor };
+        case "arrow":
+        case "line":
+          return { ...defaults, color: toolStrokeColor, strokeWidth: toolStrokeWidth, opacity: toolOpacity };
+        case "rectangle":
+        case "circle":
+        case "diamond":
+        case "triangle":
+          return {
+            ...defaults,
+            fill: toolFillColor === "transparent" ? "rgba(0,0,0,0)" : toolFillColor,
+            stroke: toolStrokeColor,
+            strokeWidth: toolStrokeWidth,
+            opacity: toolOpacity,
+            ...(tool === "rectangle" && { cornerRadius: toolEdges === "round" ? 8 : 0 }),
+          };
+        default:
+          return defaults;
       }
-
-      if (tool === "text") {
-        return {
-          ...DEFAULT_NODE_DATA.text,
-          color: toolStrokeColor,
-          width: width || DEFAULT_NODE_DATA.text.width,
-          height: height || DEFAULT_NODE_DATA.text.height,
-        };
-      }
-
-      if (tool === "rectangle") {
-        return {
-          ...DEFAULT_NODE_DATA.rectangle,
-          fill:
-            toolFillColor === "transparent" ? "rgba(0,0,0,0)" : toolFillColor,
-          stroke: toolStrokeColor,
-          strokeWidth: toolStrokeWidth,
-          cornerRadius: toolEdges === "round" ? 8 : 0,
-          opacity: toolOpacity,
-          width: width || DEFAULT_NODE_DATA.rectangle.width,
-          height: height || DEFAULT_NODE_DATA.rectangle.height,
-        };
-      }
-
-      if (tool === "diamond" || tool === "triangle") {
-        const sizeValue =
-          Math.max(width, height) || DEFAULT_NODE_DATA[tool].width;
-        return {
-          ...DEFAULT_NODE_DATA[tool],
-          fill:
-            toolFillColor === "transparent" ? "rgba(0,0,0,0)" : toolFillColor,
-          stroke: toolStrokeColor,
-          strokeWidth: toolStrokeWidth,
-          opacity: toolOpacity,
-          width: sizeValue,
-          height: sizeValue,
-        };
-      }
-
-      if (tool === "circle") {
-        const radius = Math.max(
-          24,
-          Math.round(Math.max(width, height) / 2) ||
-            DEFAULT_NODE_DATA.circle.radius,
-        );
-        return {
-          ...DEFAULT_NODE_DATA.circle,
-          fill:
-            toolFillColor === "transparent" ? "rgba(0,0,0,0)" : toolFillColor,
-          stroke: toolStrokeColor,
-          strokeWidth: toolStrokeWidth,
-          opacity: toolOpacity,
-          radius,
-        };
-      }
-
-      if (tool === "arrow") {
-        return {
-          ...DEFAULT_NODE_DATA.arrow,
-          color: toolStrokeColor,
-          strokeWidth: toolStrokeWidth,
-          opacity: toolOpacity,
-          dx: size.dx ?? DEFAULT_NODE_DATA.arrow.dx,
-          dy: size.dy ?? DEFAULT_NODE_DATA.arrow.dy,
-        };
-      }
-
-      if (tool === "line") {
-        return {
-          ...DEFAULT_NODE_DATA.line,
-          color: toolStrokeColor,
-          strokeWidth: toolStrokeWidth,
-          opacity: toolOpacity,
-          dx: size.dx ?? DEFAULT_NODE_DATA.line.dx,
-          dy: size.dy ?? DEFAULT_NODE_DATA.line.dy,
-        };
-      }
-
-      return DEFAULT_NODE_DATA[tool] || {};
     },
-    [toolFillColor, toolStrokeColor, toolStrokeWidth, toolEdges, toolOpacity],
+    [toolNoteColor, toolFillColor, toolStrokeColor, toolStrokeWidth, toolEdges, toolOpacity],
   );
 
   const commitCreationDraft = useCallback(
-    async (draft) => {
-      if (!draft) return;
-
-      const point = draft.current || draft.start;
-      const width = Math.abs(point.x - draft.start.x);
-      const height = Math.abs(point.y - draft.start.y);
-      const x = Math.min(draft.start.x, point.x);
-      const y = Math.min(draft.start.y, point.y);
-
-        if (draft.tool === "line") {
-        const ldx = Math.round(point.x - draft.start.x);
-        const ldy = Math.round(point.y - draft.start.y);
-        const tooShort = Math.abs(ldx) + Math.abs(ldy) < 6;
-        const payload = {
-          type: "line",
-          x: Math.round(draft.start.x),
-          y: Math.round(draft.start.y),
-          data: buildPresetData("line", tooShort ? {} : { dx: ldx, dy: ldy }),
-        };
-
-        const result = await dispatch(
-          createCanvasNode({ workspaceId, payload }),
-        );
-        if (createCanvasNode.rejected.match(result)) {
-          toast.error(result.payload || "Failed to create node");
-        }
-        return;
-      }
-
-      const size =
-        draft.tool === "circle" ||
-        draft.tool === "diamond" ||
-        draft.tool === "triangle"
-          ? { width: Math.max(width, height), height: Math.max(width, height) }
-          : { width, height };
-
+    async ({ tool, start, current }) => {
+      const geometry = getDraftGeometry(tool, start, current);
       const payload = {
-        type: draft.tool,
-        x: Math.round(x),
-        y: Math.round(y),
-        data: buildPresetData(draft.tool, size),
+        type: tool,
+        x: Math.round(geometry.x),
+        y: Math.round(geometry.y),
+        data: { ...buildPresetData(tool), ...getSizeData(tool, geometry) },
       };
 
       const result = await dispatch(createCanvasNode({ workspaceId, payload }));
       if (createCanvasNode.rejected.match(result)) {
         toast.error(result.payload || "Failed to create node");
+        return;
       }
+      const node = result.payload?.data?.node;
+      if (node && WRITING_TOOLS.has(tool)) openNewNodeEditor(node);
     },
-    [buildPresetData, dispatch, workspaceId],
+    [buildPresetData, dispatch, openNewNodeEditor, workspaceId],
   );
 
   return {

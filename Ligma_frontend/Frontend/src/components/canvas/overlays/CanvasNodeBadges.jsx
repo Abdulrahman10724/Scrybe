@@ -1,3 +1,5 @@
+import { getPersonColor } from "../../../lib/person-color";
+
 // Overlays anchored to nodes: focus highlight, hover tooltip and
 // "<name> is editing" badges for other users' edit locks.
 export default function CanvasNodeBadges({
@@ -9,29 +11,31 @@ export default function CanvasNodeBadges({
   hoveredBounds,
   remoteEditLocks,
   nodesMap,
+  getNodeBounds,
 }) {
+  const toScreen = (x, y) => ({ left: x * viewport.scale + viewport.x, top: y * viewport.scale + viewport.y });
+
   return (
     <>
-      {focusedNodeId &&
-      selectedNodeBounds &&
-      selectedNode?.id === focusedNodeId ? (
+      {focusedNodeId && selectedNodeBounds && selectedNode?.id === focusedNodeId && (
         <div
-          className="pointer-events-none absolute z-20 rounded-3xl border-2 border-[color:var(--accent)] shadow-[0_0_0_8px_rgba(99,102,241,0.12)] animate-pulse"
+          className="pointer-events-none absolute z-20 rounded-[6px] border-[3px] border-dashed border-[color:var(--note)]"
           style={{
-            left: `${selectedNodeBounds.x * viewport.scale + viewport.x - 10}px`,
-            top: `${selectedNodeBounds.y * viewport.scale + viewport.y - 10}px`,
-            width: `${selectedNodeBounds.width * viewport.scale + 20}px`,
-            height: `${selectedNodeBounds.height * viewport.scale + 20}px`,
+            ...toScreen(selectedNodeBounds.x, selectedNodeBounds.y),
+            width: selectedNodeBounds.width * viewport.scale + 24,
+            height: selectedNodeBounds.height * viewport.scale + 24,
+            margin: -12,
           }}
         />
-      ) : null}
+      )}
 
       {hoveredTooltip && hoveredBounds && (
         <div
-          className="pointer-events-none absolute z-30 rounded-lg border border-[color:var(--border)] bg-[color:var(--bg-surface)] px-3 py-2 text-xs text-[color:var(--text-primary)] shadow-lg"
+          role="status"
+          className="tool-tray pointer-events-none absolute z-30 px-3 py-1.5 text-sm"
           style={{
-            left: `${hoveredBounds.x * viewport.scale + viewport.x}px`,
-            top: `${Math.max(8, hoveredBounds.y * viewport.scale + viewport.y - 36)}px`,
+            left: hoveredBounds.x * viewport.scale + viewport.x,
+            top: Math.max(8, hoveredBounds.y * viewport.scale + viewport.y - 44),
           }}
         >
           {hoveredTooltip}
@@ -40,18 +44,15 @@ export default function CanvasNodeBadges({
 
       {/* Other users' soft edit locks */}
       {Object.entries(remoteEditLocks).map(([nodeId, lock]) => {
-        const node = nodesMap[nodeId];
-        if (!node) return null;
+        const bounds = getNodeBounds(nodesMap[nodeId]);
+        if (!bounds) return null;
         return (
           <div
-            key={`edit-lock-${nodeId}`}
-            className="pointer-events-none absolute z-20 rounded-full bg-[color:var(--warning)] px-2 py-0.5 text-[11px] font-semibold text-white shadow"
-            style={{
-              left: `${node.x * viewport.scale + viewport.x}px`,
-              top: `${node.y * viewport.scale + viewport.y - 24}px`,
-            }}
+            key={nodeId}
+            className="pointer-events-none absolute z-20 -translate-y-full whitespace-nowrap rounded-[3px] px-2 py-0.5 text-sm font-medium text-[#14211E]"
+            style={{ ...toScreen(bounds.x, bounds.y), marginTop: -6, backgroundColor: getPersonColor(lock.userId) }}
           >
-            {lock.name || "Someone"} is editing
+            {lock.name || "Someone"} is writing
           </div>
         );
       })}

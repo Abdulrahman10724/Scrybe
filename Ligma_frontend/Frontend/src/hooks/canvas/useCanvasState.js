@@ -9,6 +9,7 @@ import {
   selectCanvasNodeEntities,
 } from "../../redux/canvasSlice";
 import { mergeNodeUpdates } from "../../lib/realtime/frame-batcher";
+import { NOTE_YELLOW } from "../../lib/canvas/note-paper";
 
 export default function useCanvasState() {
   const { id: workspaceId } = useParams();
@@ -59,8 +60,6 @@ export default function useCanvasState() {
 
   const [editingValue, setEditingValue] = useState("");
 
-  const [arrowDraft, setArrowDraft] = useState(null);
-
   const [creationDraft, setCreationDraft] = useState(null);
 
   const [remoteDraft, setRemoteDraft] = useState(null);
@@ -69,15 +68,15 @@ export default function useCanvasState() {
 
   const [toolStrokeColor, setToolStrokeColor] = useState("#1e1e1e");
 
-  const [toolFillColor, setToolFillColor] = useState("#FEF3C7");
+  const [toolNoteColor, setToolNoteColor] = useState(NOTE_YELLOW);
+
+  const [toolFillColor, setToolFillColor] = useState("transparent");
 
   const [toolStrokeWidth, setToolStrokeWidth] = useState(2);
 
   const [toolEdges, setToolEdges] = useState("round");
 
   const [toolOpacity, setToolOpacity] = useState(1);
-
-  const [isDarkMode, setIsDarkMode] = useState(false);
 
   // Presentational-only chat drawer state — does not touch canvas, socket, or Redux canvas logic
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
@@ -97,6 +96,8 @@ export default function useCanvasState() {
 
   const [localCursor, setLocalCursor] = useState(null);
 
+  const [isPointerOnStage, setIsPointerOnStage] = useState(false);
+
   const [focusedNodeId, setFocusedNodeId] = useState(null);
 
   const colorTimersRef = useRef({});
@@ -108,7 +109,7 @@ export default function useCanvasState() {
 
   const updateRafRef = useRef(null);
 
-  const [inspectorMin, setInspectorMin] = useState(false);
+  const [inspectorMin, setInspectorMin] = useState(true);
 
   const flushPendingNodeUpdates = useCallback(() => {
     updateRafRef.current = null;
@@ -149,23 +150,11 @@ export default function useCanvasState() {
 
   const localCursorRafRef = useRef(null);
 
-  const draftRectRef = useRef(null); // sticky / rectangle
-
-  const draftPolygonRef = useRef(null); // diamond / triangle
-
-  const draftCircleRef = useRef(null);
-
-  const draftTextRectRef = useRef(null);
+  const draftShapeRef = useRef(null); // the shape being drawn
 
   const draftTextLabelRef = useRef(null);
 
-  const draftLineRef = useRef(null); // "line" tool
-
-  const arrowShapeRef = useRef(null);
-
   const creationDraftRef = useRef(null); // mutable {tool, start, current}
-
-  const arrowDraftRef = useRef(null); // mutable {start, end}
 
   // const resizeEmitRef = useRef(0);
 
@@ -199,12 +188,8 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
   const colorEmitTimersRef = useRef({});
 
 
-  // Guards against double-commit when blur + Enter + selection-change fire close together
-  const savingTextRef = useRef(false);
-
-
-  // Commit whatever was being typed whenever selection moves away from the node being edited
-  const prevEditingNodeIdRef = useRef(null);
+  // The text save in progress: blur, Enter and a click can ask for it together
+  const savingTextRef = useRef(null);
 
   return {
     workspaceId,
@@ -243,8 +228,6 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     setEditingNodeId,
     editingValue,
     setEditingValue,
-    arrowDraft,
-    setArrowDraft,
     creationDraft,
     setCreationDraft,
     remoteDraft,
@@ -253,6 +236,8 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     setIsShiftPressed,
     toolStrokeColor,
     setToolStrokeColor,
+    toolNoteColor,
+    setToolNoteColor,
     toolFillColor,
     setToolFillColor,
     toolStrokeWidth,
@@ -261,7 +246,6 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     setToolEdges,
     toolOpacity,
     setToolOpacity,
-    setIsDarkMode,
     isChatDrawerOpen,
     setIsChatDrawerOpen,
     isPermissionsOpen,
@@ -277,6 +261,8 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     setPresenceUsers,
     localCursor,
     setLocalCursor,
+    isPointerOnStage,
+    setIsPointerOnStage,
     focusedNodeId,
     setFocusedNodeId,
     colorTimersRef,
@@ -292,15 +278,9 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     dragLayerRef,
     editingNodeIdRef,
     localCursorRafRef,
-    draftRectRef,
-    draftPolygonRef,
-    draftCircleRef,
-    draftTextRectRef,
+    draftShapeRef,
     draftTextLabelRef,
-    draftLineRef,
-    arrowShapeRef,
     creationDraftRef,
-    arrowDraftRef,
     textEmitTimerRef,
     pendingTextValueRef,
     dragInFlightRef,
@@ -315,6 +295,5 @@ const lastNodeClickRef = useRef({ id: null, t: 0 });
     latestNodesRef,
     colorEmitTimersRef,
     savingTextRef,
-    prevEditingNodeIdRef,
   };
 }

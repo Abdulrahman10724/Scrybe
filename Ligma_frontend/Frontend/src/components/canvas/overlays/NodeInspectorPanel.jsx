@@ -1,140 +1,103 @@
+import { ChevronDown, ChevronUp, PencilLine, Trash2, X } from "lucide-react";
+import { Button } from "../../ui/button";
 import ColorSwatchPicker from "../ColorSwatchPicker";
-import { STROKE_COLORS, BACKGROUND_COLORS } from "../ToolStylePanel";
+import { INK_COLORS, PAPER_COLORS, PEN_COLORS } from "../canvasColors";
+import { getPaperFill } from "../../../lib/canvas/note-paper";
 
-// Colour/text controls for the selected node.
+const TYPE_NAMES = { sticky: "Note" };
+const LINE_TYPES = new Set(["arrow", "line"]);
+
+// The colour pickers of each node type: which data field each one changes.
+const COLOR_PICKERS = {
+  sticky: [
+    { field: "fill", label: "Paper", colors: PAPER_COLORS, read: getPaperFill },
+    { field: "textColor", label: "Pen colour", colors: PEN_COLORS, read: (color) => color || PEN_COLORS[0] },
+  ],
+  text: [{ field: "color", label: "Text colour", colors: INK_COLORS, isInk: true }],
+  arrow: [{ field: "color", label: "Arrow colour", colors: INK_COLORS, isInk: true }],
+  line: [{ field: "color", label: "Line colour", colors: INK_COLORS, isInk: true }],
+};
+const SHAPE_PICKERS = [
+  { field: "fill", label: "Fill", colors: PAPER_COLORS, allowTransparent: true, read: (color) => color || "transparent" },
+  { field: "stroke", label: "Line colour", colors: INK_COLORS, isInk: true },
+];
+
+// What can be done with the selected node: its text, colours, and delete.
 export default function NodeInspectorPanel({
   selectedNode,
-  selectedNodeBounds,
+  selectedCount,
   editingNodeId,
   inspectorMin,
+  canDelete,
   selectedNodePermissions,
-  inspectorColors,
   setInspectorMin,
   setSelectedNodeIds,
   handleNodeDoubleClick,
   handleInspectorChange,
+  onDelete,
 }) {
+  if (!selectedNode || editingNodeId) return null;
+
+  const { type, data = {} } = selectedNode;
+  const name = TYPE_NAMES[type] || type;
+  const pickers = COLOR_PICKERS[type] || SHAPE_PICKERS;
+  const canEdit = selectedCount === 1 && selectedNodePermissions.canEdit;
+
   return (
-    <>
-            {selectedNode && selectedNodeBounds && !editingNodeId && (
-        <div
-          className="absolute z-20 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-3 shadow-2xl
-            left-2 right-2 bottom-3 max-h-[38vh] overflow-y-auto
-            md:left-auto md:right-4 md:top-20 md:bottom-auto md:w-72 md:max-h-none"
-        >
-          {/* Header */}
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-[color:var(--text-primary)]">
-                Node inspector
-              </p>
-              <p className="text-xs text-[color:var(--text-secondary)] capitalize">
-                {selectedNode.type}
-              </p>
-            </div>
+    <aside
+      aria-label="Selected item"
+      className="paper-sheet sheet-in absolute bottom-[76px] left-2 z-20 max-h-[45%] w-[18.5rem] overflow-y-auto p-4 lg:bottom-auto lg:left-auto lg:right-4 lg:top-4 lg:max-h-[calc(100%-7rem)]"
+    >
+      <div className="flex items-center gap-1">
+        <h2 className="flex-1 text-base font-semibold first-letter:uppercase">
+          {selectedCount > 1 ? `${selectedCount} items` : name}
+        </h2>
+        {canEdit && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            aria-label={inspectorMin ? "Show options" : "Hide options"}
+            onClick={() => setInspectorMin((isMin) => !isMin)}
+          >
+            {inspectorMin ? <ChevronUp /> : <ChevronDown />}
+          </Button>
+        )}
+        {canDelete && (
+          <Button variant="ghost" size="icon" className="text-[color:var(--danger)]" aria-label="Delete" title="Delete" onClick={onDelete}>
+            <Trash2 />
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" aria-label="Deselect" title="Deselect" onClick={() => setSelectedNodeIds([])}>
+          <X />
+        </Button>
+      </div>
 
-            <div className="flex items-center">
-              <button
-                type="button"
-                onClick={() => setInspectorMin((v) => !v)}
-                className="md:hidden mr-3 text-xs font-medium text-[color:var(--text-secondary)]"
-              >
-                {inspectorMin ? "Expand" : "Minimize"}
-              </button>
-
-              <button
-                onClick={() => setSelectedNodeIds([])}
-                className="text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]"
-              >
-                Clear
-              </button>
-            </div>
-          </div>
-
-          {/* Collapsible body (mobile par minimize hota hai, desktop par hamesha dikhta hai) */}
-          <div className={inspectorMin ? "hidden md:block" : "block"}>
-            <div className="mb-3 text-xs text-[color:var(--text-secondary)]">
-              Double-click the node to edit its text. Resize with the corner
-              handles.
-            </div>
-
-            {selectedNodePermissions.canEdit &&
-              !["arrow", "line"].includes(selectedNode.type) && (
-                <button
-                  type="button"
-                  onClick={() => handleNodeDoubleClick(selectedNode.id)}
-                  className="mb-3 w-full rounded-lg bg-[color:var(--primary)] px-3 py-2 text-xs font-semibold text-[color:var(--primary-foreground)]"
-                >
-                  Edit text
-                </button>
-              )}
-
-            {inspectorColors.length > 0 && (
-              <div className="space-y-4">
-                {inspectorColors.includes("fill") && (
-                  <ColorSwatchPicker
-                    label="Background"
-                    value={
-                      selectedNode.data?.fill &&
-                      selectedNode.data.fill !== "rgba(0,0,0,0)"
-                        ? selectedNode.data.fill
-                        : "transparent"
-                    }
-                    onChange={(color) =>
-                      handleInspectorChange(
-                        "fill",
-                        color === "transparent" ? "rgba(0,0,0,0)" : color,
-                      )
-                    }
-                    colors={BACKGROUND_COLORS}
-                    allowTransparent
-                  />
-                )}
-
-                {inspectorColors.includes("stroke") && (
-                  <ColorSwatchPicker
-                    label="Border"
-                    value={selectedNode.data?.stroke || "#000000"}
-                    onChange={(color) => handleInspectorChange("stroke", color)}
-                    colors={STROKE_COLORS}
-                  />
-                )}
-
-                {inspectorColors.includes("color") &&
-                  selectedNode.type === "text" && (
-                    <ColorSwatchPicker
-                      label="Text color"
-                      value={selectedNode.data?.color || "#18181B"}
-                      onChange={(color) => handleInspectorChange("color", color)}
-                      colors={STROKE_COLORS}
-                    />
-                  )}
-
-                {inspectorColors.includes("textColor") &&
-                  selectedNode.type === "sticky" && (
-                    <ColorSwatchPicker
-                      label="Text color"
-                      value={selectedNode.data?.textColor || "#18181B"}
-                      onChange={(color) =>
-                        handleInspectorChange("textColor", color)
-                      }
-                      colors={STROKE_COLORS}
-                    />
-                  )}
-
-                {["arrow", "line"].includes(selectedNode.type) && (
-                  <ColorSwatchPicker
-                    label={selectedNode.type === "arrow" ? "Arrow color" : "Line color"}
-                    value={selectedNode.data?.color || "#6366F1"}
-                    onChange={(color) => handleInspectorChange("color", color)}
-                    colors={STROKE_COLORS}
-                  />
-                )}
-              </div>
-            )}
-          </div>
+      {canEdit && (
+        <div className={`mt-3 space-y-5 ${inspectorMin ? "hidden lg:block" : ""}`}>
+          {!LINE_TYPES.has(type) && (
+            <Button variant="outline" className="w-full" onClick={() => handleNodeDoubleClick(selectedNode.id)}>
+              <PencilLine /> Edit text
+            </Button>
+          )}
+          {pickers.map(({ field, label, colors, isInk, allowTransparent, read = (color) => color || INK_COLORS[0] }) => (
+            <ColorSwatchPicker
+              key={`${selectedNode.id}-${field}`}
+              label={label}
+              value={read(data[field])}
+              onChange={(color) => handleInspectorChange(field, color === "transparent" ? "rgba(0,0,0,0)" : color)}
+              colors={colors}
+              isInk={isInk}
+              allowTransparent={allowTransparent}
+            />
+          ))}
         </div>
       )}
-    </>
+      {selectedCount === 1 && !selectedNodePermissions.canEdit && (
+        <p className="mt-2 text-sm text-[color:var(--foreground-secondary)]">
+          {selectedNode.locked ? "This is locked, so it can't be changed." : "You can't change this one."}
+        </p>
+      )}
+    </aside>
   );
 }

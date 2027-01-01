@@ -5,17 +5,18 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { ChevronDown, Plus, Users } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import PresenceZoneArea from "@/components/presence/PresenceZoneArea";
 import PresenceZoneCard from "@/components/presence/PresenceZoneCard";
 import PresenceZoneEditor from "@/components/presence/PresenceZoneEditor";
+import { getDraftGeometry, MIN_ZONE_SIZE } from "@/lib/canvas/draft-geometry";
 import {
   buildZonePayload,
   clampZoneSize,
@@ -24,8 +25,8 @@ import {
   isPointInsideZone,
 } from "@/lib/presence-zone.utils";
 
-const MIN_ZONE_WIDTH = 220;
-const MIN_ZONE_HEIGHT = 140;
+const MIN_ZONE_WIDTH = MIN_ZONE_SIZE.width;
+const MIN_ZONE_HEIGHT = MIN_ZONE_SIZE.height;
 
 function buildResizePreview(zone, handle, deltaX, deltaY) {
   let nextX = zone.x;
@@ -73,12 +74,13 @@ function CanvasPresenceLayer({
   updateZone,
   removeZone,
   onViewportChange,
+  drawnZone,
+  onDrawnZoneDone,
 }) {
   const interactionRef = useRef(null);
   const [selectedZoneId, setSelectedZoneId] = useState(null);
   const [previewZones, setPreviewZones] = useState({});
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [editorDraft, setEditorDraft] = useState(DEFAULT_ZONE_DRAFT);
+  const [editedZone, setEditedZone] = useState(null);
   const animationFrameRef = useRef(null);
 
   // Refs so the mousemove/mouseup listeners (attached once) always read
@@ -171,31 +173,21 @@ function CanvasPresenceLayer({
     zoneList,
   ]);
 
-  const openCreateZone = useCallback(() => {
-    const centerX = (-viewport.x + dimensions.width / 2) / viewport.scale - 160;
-    const centerY =
-      (-viewport.y + dimensions.height / 2) / viewport.scale - 110;
-    setEditorDraft({
-      ...DEFAULT_ZONE_DRAFT,
-      x: centerX,
-      y: centerY,
-      width: 320,
-      height: 220,
-      collapsed: false,
-    });
-    setIsEditorOpen(true);
-  }, [
-    dimensions.height,
-    dimensions.width,
-    viewport.scale,
-    viewport.x,
-    viewport.y,
-  ]);
+  // The editor opens for a zone that was just drawn on the mat, or for an
+  // existing one picked from its menu.
+  const newZone = useMemo(
+    () => drawnZone && { ...DEFAULT_ZONE_DRAFT, ...getDraftGeometry("zone", drawnZone.start, drawnZone.current) },
+    [drawnZone],
+  );
+  const editorValue = editedZone || newZone;
+  const closeEditor = () => {
+    setEditedZone(null);
+    if (newZone) onDrawnZoneDone();
+  };
 
   const openEditZone = useCallback((zone) => {
     setSelectedZoneId(zone.id);
-    setEditorDraft(zone);
-    setIsEditorOpen(true);
+    setEditedZone(zone);
   }, []);
 
   const animateViewportTo = useCallback(
@@ -232,11 +224,6 @@ function CanvasPresenceLayer({
 
   const focusZone = useCallback(
     (zone) => {
-      if (!zone) {
-        setSelectedZoneId(null);
-        return;
-      }
-
       setSelectedZoneId(zone.id);
       animateViewportTo({
         x:
@@ -277,12 +264,24 @@ function CanvasPresenceLayer({
         if (result?.meta?.requestStatus === "fulfilled") {
           const zoneId = result.payload?.data?.zone?.id;
           if (zoneId) setSelectedZoneId(zoneId);
+        } else {
+          toast.error(result?.payload || "Unable to create zone");
         }
         return result;
       }
     },
     [createZone, updateZone],
   );
+
+  // Pressing the mat or a note puts the selected zone down.
+  useEffect(() => {
+    if (!selectedZoneId) return undefined;
+    const handlePointerDown = (event) => {
+      if (event.target instanceof HTMLCanvasElement) setSelectedZoneId(null);
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [selectedZoneId]);
 
   // Attach drag/resize listeners ONCE on mount. Reading previewZones or
   // viewport.scale as a dependency here was causing this effect to tear
@@ -355,7 +354,15 @@ function CanvasPresenceLayer({
 
   return (
     <>
-      <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        {zoneList.map((zone) =>
+          zone.collapsed ? null : (
+            <PresenceZoneArea key={zone.id} zone={zone} screenStyle={getViewportZoneStyle(zone, viewport)} />
+          ),
+        )}
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
         {zoneList.map((zone) => (
           <PresenceZoneCard
             key={zone.id}
@@ -364,9 +371,7 @@ function CanvasPresenceLayer({
             isSelected={selectedZoneId === zone.id}
             activeUsers={zonePresenceMap[zone.id] || []}
             canManage={canManage}
-            onSelect={(zoneId) =>
-              focusZone(zoneList.find((z) => z.id === zoneId) || null)
-            }
+            onSelect={setSelectedZoneId}
             onDragStart={(event, currentZone) => {
               if (!canManage) return;
               event.preventDefault();
@@ -412,93 +417,36 @@ function CanvasPresenceLayer({
         ))}
       </div>
 
-      <div className="pointer-events-none absolute left-2 top-[72px] md:left-4 md:top-[84px] xl:top-4 z-30 flex flex-col gap-3">
-        <div className="pointer-events-auto hidden xl:flex items-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-surface)]/92 px-4 py-3 shadow-xl backdrop-blur-xl">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[color:var(--accent)]/10 text-[color:var(--accent)]">
-            <Users className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[color:var(--text-secondary)]">
-              Presence zones
-            </p>
-            <p className="text-sm font-semibold text-[color:var(--text-primary)]">
-              {zoneList.length} active overlays
-            </p>
-          </div>
-        </div>
-
-        <div className="pointer-events-auto flex flex-col gap-2">
+      {dedupedZoneList.length > 0 && (
+        <div className="absolute left-2 top-3 z-20 lg:left-4 lg:top-4">
           <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="cursor-pointer rounded-2xl border-[color:var(--border)] bg-[color:var(--bg-surface)]/92 px-4 text-[color:var(--text-primary)] shadow-lg backdrop-blur-xl hover:bg-[color:var(--bg-surface)]"
-                />
-              }
-            >
+            <DropdownMenuTrigger className="paper-sheet flex h-11 cursor-pointer items-center gap-2 px-3 text-sm">
               <span className="max-w-40 truncate">
-                {selectedZoneId
-                  ? dedupedZoneList.find((zone) => zone.id === selectedZoneId)
-                      ?.name || "All Zones"
-                  : "All Zones"}
+                {dedupedZoneList.find((zone) => zone.id === selectedZoneId)?.name || "Go to a zone"}
               </span>
-              <ChevronDown className="ml-2 h-4 w-4" />
+              <ChevronDown className="h-4 w-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              sideOffset={8}
-              className="w-56 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-1.5 shadow-2xl"
-            >
-              <DropdownMenuItem
-                onClick={() => focusZone(null)}
-                className="cursor-pointer rounded-xl px-3 py-2 text-sm"
-              >
-                All Zones
-              </DropdownMenuItem>
-              {dedupedZoneList.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs text-[color:var(--text-secondary)]">
-                  No zones yet
-                </div>
-              ) : (
-                dedupedZoneList.map((zone) => (
-                  <DropdownMenuItem
-                    key={zone.id}
-                    onClick={() => focusZone(zone)}
-                    className="cursor-pointer rounded-xl px-3 py-2 text-sm"
-                  >
-                    <span
-                      className="mr-2 h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: zone.color }}
-                    />
-                    {zone.name || "Untitled zone"}
-                  </DropdownMenuItem>
-                ))
-              )}
+            <DropdownMenuContent align="start" sideOffset={6} className="w-56">
+              {dedupedZoneList.map((zone) => (
+                <DropdownMenuItem key={zone.id} onClick={() => focusZone(zone)}>
+                  <span className="h-3.5 w-3.5 shrink-0 rounded-[2px] border border-black/25" style={{ backgroundColor: zone.color }} />
+                  <span className="truncate">{zone.name}</span>
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
-
-          {canManage ? (
-            <Button
-              type="button"
-              onClick={openCreateZone}
-              className="rounded-2xl bg-gradient-to-r from-[color:var(--accent)] to-fuchsia-500 px-4 text-white shadow-lg hover:brightness-110"
-            >
-              <Plus className="mr-2 h-4 w-4" /> New zone
-            </Button>
-          ) : null}
         </div>
-      </div>
+      )}
 
       <PresenceZoneEditor
-        open={isEditorOpen}
-        onOpenChange={setIsEditorOpen}
-        initialValue={editorDraft}
+        open={Boolean(editorValue)}
+        onOpenChange={(open) => !open && closeEditor()}
+        initialValue={editorValue}
         saving={saving}
         onSubmit={async (values) => {
-          await persistZone({ ...editorDraft, ...values });
-          setIsEditorOpen(false);
+          const result = await persistZone({ ...editorValue, ...values });
+          // On failure the form stays open with what was typed.
+          if (result?.meta?.requestStatus === "fulfilled") closeEditor();
         }}
       />
     </>

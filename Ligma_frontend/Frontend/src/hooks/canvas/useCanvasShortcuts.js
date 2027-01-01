@@ -39,6 +39,7 @@ export default function useCanvasShortcuts(ctx) {
       if (key === "escape") {
         event.preventDefault();
         setSelectedNodeIds([]);
+        setActiveTool("select");
         return;
       }
 
@@ -119,7 +120,7 @@ export default function useCanvasShortcuts(ctx) {
     nodesMap,
     selectedNodeId,
     selectedNodeIds,
-    workspaceId, clipboardNodeRef, setSelectedNodeIds]);
+    workspaceId, clipboardNodeRef, setActiveTool, setSelectedNodeIds]);
 
   useEffect(() => {
     if (!canEditCanvas && activeTool !== "select") {

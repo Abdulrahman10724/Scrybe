@@ -1,7 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { updateNodeDataLocally, updateCanvasNode, deleteCanvasNode, unlockCanvasNode, lockCanvasNode, updateCanvasNodePermissions } from "../../redux/canvasSlice";
 import { toast } from "sonner";
-import { COLOR_FIELDS } from "../../components/canvas/canvasConfig";
 import { computeNodePermissions } from "../useNodePermissions";
 import { fetchWorkspaceMembers } from "../../redux/memberSlice";
 
@@ -103,10 +102,6 @@ export default function useNodeInspector(ctx) {
       emit, colorEmitTimersRef, colorTimersRef, latestNodesRef],
   );
 
-  const inspectorColors = selectedNode
-    ? COLOR_FIELDS[selectedNode.type] || []
-    : [];
-
   // const overlayStyle = selectedNodeBounds
   //   ? {
   //     left: `${selectedNodeBounds.x * viewport.scale + viewport.x}px`,
@@ -206,7 +201,6 @@ export default function useNodeInspector(ctx) {
 
   return {
     handleInspectorChange,
-    inspectorColors,
     handleDeleteSelected,
     handleToggleSelectedNodeLock,
     toggleDraftPermission,

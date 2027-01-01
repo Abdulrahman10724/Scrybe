@@ -22,20 +22,15 @@ export default function NodesLayer({
   canEditCanvas,
   getNodeBounds,
   creationDraft,
-  arrowDraft,
-  arrowShapeRef,
   remoteDraft,
   transformerRef,
   isTouchDevice,
   selectedNode,
   isShiftPressed,
   buildPresetData,
-  draftRectRef,
-  draftPolygonRef,
-  draftTextRectRef,
+  ghostPoint,
+  draftShapeRef,
   draftTextLabelRef,
-  draftCircleRef,
-  draftLineRef,
 }) {
   const visibleNodes = useMemo(
     () =>
@@ -50,7 +45,9 @@ export default function NodesLayer({
   const selected = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
 
   return (
-    <Layer>
+    // With a drawing tool, presses go through to the mat so that shapes can
+    // be drawn on top of others.
+    <Layer listening={activeTool === "select"}>
       {visibleNodes.map((node) => (
         <CanvasNode
           key={node.id}
@@ -68,16 +65,11 @@ export default function NodesLayer({
         activeTool={activeTool}
         viewport={viewport}
         creationDraft={creationDraft}
-        arrowDraft={arrowDraft}
-        arrowShapeRef={arrowShapeRef}
         remoteDraft={remoteDraft}
         buildPresetData={buildPresetData}
-        draftRectRef={draftRectRef}
-        draftPolygonRef={draftPolygonRef}
-        draftTextRectRef={draftTextRectRef}
+        ghostPoint={ghostPoint}
+        draftShapeRef={draftShapeRef}
         draftTextLabelRef={draftTextLabelRef}
-        draftCircleRef={draftCircleRef}
-        draftLineRef={draftLineRef}
       />
 
       <SelectionLayer

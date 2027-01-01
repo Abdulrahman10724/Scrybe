@@ -43,7 +43,7 @@ function DropdownMenuContent({
           data-slot="dropdown-menu-content"
           className={cn(
             "z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto",
-            "rounded-[10px] bg-[color:var(--surface-raised)] border border-[color:var(--border)] p-1",
+            "rounded-md bg-[color:var(--surface-raised)] border border-[color:var(--border)] p-1",
             "text-[color:var(--foreground)] shadow-[var(--shadow-md)]",
             "duration-150 outline-none",
             "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",

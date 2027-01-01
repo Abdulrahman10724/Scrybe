@@ -1,15 +1,16 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/familjen-grotesk";
+@import "@fontsource-variable/shantell-sans";
 
-/* Latin Geist (the face every page uses) from a fixed URL so index.html can
-   preload it; declared after the package import so it takes precedence for
-   the Latin range. Other subsets still come from @fontsource. */
+/* Latin Familjen Grotesk (the face every page uses) from a fixed URL so
+   index.html can preload it; declared after the package import so it takes
+   precedence for the Latin range. Other subsets come from @fontsource. */
 @font-face {
-  font-family: "Geist Variable";
+  font-family: "Familjen Grotesk Variable";
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url("/fonts/geist-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 400 700;
+  src: url("/fonts/familjen-grotesk-latin-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -35,18 +36,18 @@
   --color-border:        var(--border);
   --color-border-strong: var(--border-strong);
 
-  /* Primary — deep teal */
+  /* Primary — cutting mat green */
   --color-primary:            var(--primary);
   --color-primary-hover:      var(--primary-hover);
   --color-primary-soft:       var(--primary-soft);
   --color-primary-foreground: var(--primary-foreground);
 
-  /* Secondary — terracotta */
+  /* Secondary — coral paper */
   --color-secondary:            var(--secondary);
   --color-secondary-soft:       var(--secondary-soft);
   --color-secondary-foreground: var(--secondary-foreground);
 
-  /* Highlight — amber */
+  /* Highlight — note yellow */
   --color-highlight:      var(--highlight);
   --color-highlight-soft: var(--highlight-soft);
 
@@ -85,12 +86,17 @@
   --color-ai-reference: var(--foreground-muted);
 
   /* ── Border radius system ── */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  --radius-3xl: 8px;
 
   /* ── Typography ── */
-  --font-sans: "Geist Variable", "Inter", "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Familjen Grotesk Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Anything a person wrote: notes, zone names */
+  --font-hand: "Shantell Sans Variable", "Segoe Print", cursive;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -98,51 +104,62 @@
    ───────────────────────────────────────────────────────────────────────────── */
 :root {
 color-scheme: light;
-  --background:        #FBFBF9;
-  --surface:           #FFFFFF;
+  --background:        #E7EBE6;
+  --surface:           #FCFCF9;
   --surface-raised:    #FFFFFF;
-  --surface-muted:     #F3F3EE;
-  --surface-hover:     #E9E8E1;
+  --surface-muted:     #EEF1EC;
+  --surface-hover:     #E1E7E1;
 
-  --foreground:           #1C1917;
-  --foreground-secondary: #44403C;
-  --foreground-muted:     #78716C;
-  --foreground-subtle:    #A8A29E;
+  --foreground:           #14211E;
+  --foreground-secondary: #3A4A45;
+  --foreground-muted:     #55645F;
+  --foreground-subtle:    #7C8A85;
 
-  --border:        #E7E5E4;
-  --border-strong: #D6D3D1;
+  --border:        #CFD7D1;
+  --border-strong: #A9B6AF;
 
-  --primary:            #0D9488; /* Soft Jade/Teal, non-harsh */
-  --primary-hover:      #0F766E;
-  --primary-soft:       #CCFBF1;
+  --primary:            #0E4F45;
+  --primary-hover:      #0A3F37;
+  --primary-soft:       #D3E5DD;
   --primary-foreground: #FFFFFF;
 
-  --secondary:            #EA580C; /* Terracotta Accent */
-  --secondary-soft:       #FFEDD5;
+  --secondary:            #B23F28;
+  --secondary-soft:       #FFDDD4;
   --secondary-foreground: #FFFFFF;
 
-  --highlight:      #D97706;
-  --highlight-soft: #FEF3C7;
+  --highlight:      #7A5A00;
+  --highlight-soft: #FFEBA3;
 
-  --success:      #16A34A;
-  --success-soft: #DCFCE7;
-  --warning:      #D97706;
-  --warning-soft: #FEF3C7;
-  --danger:       #DC2626;
-  --danger-soft:  #FEE2E2;
+  --success:      #1F7A45;
+  --success-soft: #D5EEDD;
+  --warning:      #7A5A00;
+  --warning-soft: #FFEBA3;
+  --danger:       #B8311B;
+  --danger-soft:  #FFDDD4;
 
-  --canvas-background: #F5F5F0;
-  --focus-ring: rgba(13, 148, 136, 0.25);
+  /* The desk: mat, tool tray and note yellow. Same values as lib/canvas/mat.js. */
+  --mat:       #0E4F45;
+  --mat-deep:  #0A3F37;
+  --mat-ink:   #EAF3EE;
+  --mat-line:  rgba(203, 232, 220, 0.24);
+  --tray:      #14211E;
+  --tray-ink:  #EAF1ED;
+  --note:      #FFD84A;
+  --note-ink:  #14211E;
+  --tape:      #EFE6C4;
+
+  --canvas-background: var(--mat);
+  --focus-ring: rgba(14, 79, 69, 0.35);
   /* ── Shadows ── */
-  --shadow-sm: 0 1px 3px 0 rgba(27,41,39,0.08), 0 1px 2px -1px rgba(27,41,39,0.06);
-  --shadow-md: 0 4px 12px -2px rgba(27,41,39,0.12), 0 2px 6px -2px rgba(27,41,39,0.08);
+  --shadow-sm: 0 1px 2px rgba(10,30,26,0.16);
+  --shadow-md: 0 2px 3px rgba(10,30,26,0.14), 0 10px 18px -6px rgba(10,30,26,0.32);
 
   /* ── Sticky note restrained palette ── */
-  --sticky-yellow: #FDF6DC;
-  --sticky-pink:   #F7E8E2;
-  --sticky-blue:   #E2EEF5;
-  --sticky-green:  #DDF0E6;
-  --sticky-orange: #FBE9D8;
+  --sticky-yellow: #FFD84A;
+  --sticky-pink:   #FF9A83;
+  --sticky-blue:   #9CCBEA;
+  --sticky-green:  #C9E59B;
+  --sticky-orange: #FFB868;
 
   /* ─────────────────────────────────────────────────────────────────────────
      BACKWARD-COMPATIBLE ALIASES
@@ -174,47 +191,55 @@ color-scheme: light;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   DARK THEME  (.dark class — set by next-themes)
-   Deep charcoal-green, not pitch-black or purple.
+   DARK THEME  (.dark class — set by next-themes, also for "system")
+   A black cutting mat with slate paper.
    ───────────────────────────────────────────────────────────────────────────── */
 .dark {
   color-scheme: dark;
-  --background:        #121214;
-  --surface:           #18181B;
-  --surface-raised:    #27272A;
-  --surface-muted:     #3F3F46;
-  --surface-hover:     #52525B;
+  --background:        #171C1E;
+  --surface:           #252C2E;
+  --surface-raised:    #2E3638;
+  --surface-muted:     #1F2628;
+  --surface-hover:     #38423F;
 
-  --foreground:           #FAFAFA;
-  --foreground-secondary: #D4D4D8;
-  --foreground-muted:     #A1A1AA;
-  --foreground-subtle:    #71717A;
+  --foreground:           #EEF3F1;
+  --foreground-secondary: #CBD5D1;
+  --foreground-muted:     #A5B2AD;
+  --foreground-subtle:    #7F8C87;
 
-  --border:        #27272A;
-  --border-strong: #3F3F46;
+  --border:        #3B4648;
+  --border-strong: #566366;
 
-  --primary:            #2DD4BF;
-  --primary-hover:      #5EEAD4;
-  --primary-soft:       #134E4A;
-  --primary-foreground: #042F2E;
+  --primary:            #9ED8C6;
+  --primary-hover:      #B9E6D8;
+  --primary-soft:       #24443D;
+  --primary-foreground: #0B2A24;
 
-  --secondary:            #FB923C;
-  --secondary-soft:       #7C2D12;
-  --secondary-foreground: #FFFFFF;
+  --secondary:            #FF9A83;
+  --secondary-soft:       #4D2A22;
+  --secondary-foreground: #2B0F08;
 
-  --highlight:      #FBBF24;
-  --highlight-soft: #451A03;
+  --highlight:      #FFD84A;
+  --highlight-soft: #453B14;
 
-  --canvas-background: #09090B;
-  --focus-ring: rgba(45, 212, 191, 0.3);
-  --shadow-sm:0 2px 4px rgba(0,0,0,.22);
-  --shadow-md:0 12px 28px rgba(0,0,0,.35);
+  --success:      #8FD6A6;
+  --success-soft: #1F4430;
+  --warning:      #FFD84A;
+  --warning-soft: #453B14;
+  --danger:       #FF9A83;
+  --danger-soft:  #4D2A22;
 
-  --sticky-yellow:#FFE58F;
-  --sticky-pink:#FFD3DA;
-  --sticky-blue:#BFE1FF;
-  --sticky-green:#CAF4D5;
-  --sticky-orange:#FFD8AE;
+  --mat:       #202628;
+  --mat-deep:  #121618;
+  --mat-ink:   #E6EDEA;
+  --mat-line:  rgba(198, 209, 210, 0.17);
+  --tray:      #0D1011;
+  --tray-ink:  #EAF1ED;
+
+  --canvas-background: var(--mat);
+  --focus-ring: rgba(158, 216, 198, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.4);
+  --shadow-md: 0 2px 4px rgba(0,0,0,.35), 0 12px 22px -6px rgba(0,0,0,.6);
 
   /* Backward-compat aliases */
   --bg-primary:   var(--background);
@@ -237,83 +262,6 @@ color-scheme: light;
   --input:              var(--border);
   --ring:               var(--focus-ring);
   --destructive:        var(--danger);
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   SYSTEM DARK PREFERENCE — applies when theme = "system" and OS is dark.
-   Mirrors .dark block exactly.
-   ───────────────────────────────────────────────────────────────────────────── */
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-
-    --background:    #121816;
-    --surface:       #18201E;
-    --surface-raised:#1E2825;
-    --surface-muted: #242E2B;
-    --surface-hover: #2B3733;
-
-    --foreground:           #EEF2ED;
-    --foreground-secondary: #C1CAC5;
-    --foreground-muted:     #909B96;
-    --foreground-subtle:    #727E79;
-
-    --border:        #34413D;
-    --border-strong: #4A5954;
-
-    --primary:            #5CB8AA;
-    --primary-hover:      #72C8BA;
-    --primary-soft:       #203E39;
-    --primary-foreground: #121816;
-
-    --secondary:            #E08A68;
-    --secondary-soft:       #452E26;
-    --secondary-foreground: #121816;
-
-    --highlight:      #E0B75E;
-    --highlight-soft: #403821;
-
-    --success:      #6DB58A;
-    --success-soft: #244132;
-    --warning:      #D3A34E;
-    --warning-soft: #40351E;
-    --danger:       #D97873;
-    --danger-soft:  #452624;
-
-    --canvas-background: #111715;
-    --canvas-grid:       rgba(184, 205, 197, 0.08);
-    --focus-ring: rgba(92, 184, 170, 0.32);
-
-    --shadow-sm: 0 1px 3px 0 rgba(0,0,0,0.3),  0 1px 2px -1px rgba(0,0,0,0.2);
-    --shadow-md: 0 4px 12px -2px rgba(0,0,0,0.4), 0 2px 6px -2px rgba(0,0,0,0.3);
-
-    --sticky-yellow: #3A3520;
-    --sticky-pink:   #3A2520;
-    --sticky-blue:   #1C2C3A;
-    --sticky-green:  #1E3028;
-    --sticky-orange: #3A2A1A;
-
-    --bg-primary:   var(--background);
-    --bg-surface:   var(--surface);
-    --accent:       var(--primary);
-    --accent-hover: var(--primary-hover);
-    --text-primary:   var(--foreground);
-    --text-secondary: var(--foreground-secondary);
-
-    --ai-action:    var(--primary);
-    --ai-decision:  var(--secondary);
-    --ai-question:  var(--highlight);
-    --ai-reference: var(--foreground-muted);
-
-    --popover:            var(--surface);
-    --popover-foreground: var(--foreground);
-    --muted-foreground:   var(--foreground-muted);
-    --accent-foreground:  var(--foreground);
-    --muted:              var(--surface-muted);
-    --input:              var(--border);
-    --ring:               var(--focus-ring);
-    --destructive:        var(--danger);
-  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -377,29 +325,113 @@ body {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   NAVIGATION RAIL TOOLTIP
+   THE DESK — mat grid, paper tabs, masking tape, tool tray
    ───────────────────────────────────────────────────────────────────────────── */
-.nav-tooltip {
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 50%;
-  transform: translateY(-50%);
-  background: var(--foreground);
-  color: var(--background);
-  font-size: 12px;
-  font-weight: 500;
+.mat-strip {
+  background-color: var(--mat-deep);
+  background-image:
+    linear-gradient(var(--mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-blend-mode: normal;
+  color: var(--mat-ink);
+}
+
+/* Tabs hang from the top edge; the open one is pulled further down. */
+.paper-tab {
+  display: flex;
+  height: 50px;
+  align-items: flex-end;
+  padding: 0 14px 12px;
+  border-radius: 0 0 5px 5px;
+  background: var(--mat);
+  color: var(--mat-ink);
+  font-size: 15px;
   white-space: nowrap;
-  padding: 4px 10px;
-  border-radius: 6px;
+  transform: translateY(-10px);
+  transition: transform 320ms cubic-bezier(0.3, 1.5, 0.5, 1), background-color 150ms, color 150ms;
+}
+.paper-tab:hover { transform: translateY(-5px); }
+.paper-tab[aria-current="page"] {
+  background: var(--surface);
+  color: var(--foreground);
+  font-weight: 600;
+  transform: none;
+}
+.paper-tab.is-brand {
+  background: var(--note);
+  color: var(--note-ink);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  padding-bottom: 9px;
+  transform: none;
+}
+.mat-strip :focus-visible { outline-color: var(--note); }
+
+.masking-tape {
+  background: var(--tape);
+  color: #14211E;
+  font-family: var(--font-hand);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  clip-path: polygon(0 0, 4px 17%, 0 34%, 4px 50%, 0 67%, 4px 84%, 0 100%, 100% 100%, calc(100% - 4px) 84%, 100% 67%, calc(100% - 4px) 50%, 100% 34%, calc(100% - 4px) 17%, 100% 0);
+}
+
+.tool-tray {
+  background: var(--tray);
+  color: var(--tray-ink);
+  border-radius: 8px;
+  box-shadow: 0 8px 18px -4px rgba(0, 0, 0, 0.5);
+}
+.tool-tray :focus-visible { outline-color: var(--note); }
+.tool-button {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  cursor: pointer;
+  place-items: center;
+  border-radius: 5px;
+  transition: background-color 150ms, color 150ms;
+}
+.tool-button svg { transition: transform 260ms cubic-bezier(0.3, 1.7, 0.5, 1); }
+.tool-button:hover { background: rgba(255, 255, 255, 0.1); }
+.tool-button:active svg { transform: scale(0.88); }
+.tool-button[aria-pressed="true"] { background: var(--note); color: var(--note-ink); }
+.tool-button[aria-pressed="true"] svg { transform: translateY(-1px) rotate(-4deg); }
+.tool-button .tool-name {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: var(--tray);
+  color: var(--tray-ink);
+  font-size: 13px;
+  white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 120ms ease;
-  z-index: 10 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 120ms, transform 120ms;
+}
+@media (hover: hover) {
+  .tool-button:hover .tool-name { opacity: 1; transform: translate(-50%, 0); }
+}
+.tool-button:focus-visible .tool-name { opacity: 1; transform: translate(-50%, 0); }
 
+/* A sheet of paper laid on the mat: side panels and small cards */
+.paper-sheet {
+  background: var(--surface);
+  color: var(--foreground);
+  border-radius: 3px;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.22), 0 14px 20px -8px rgba(0, 0, 0, 0.5);
 }
-.nav-rail-item:hover .nav-tooltip {
-  opacity: 1;
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(-10px) rotate(1.5deg); }
 }
+.sheet-in { animation: sheet-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    TASK BOARD — react-day-picker overrides

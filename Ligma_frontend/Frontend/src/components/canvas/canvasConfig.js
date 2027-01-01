@@ -1,22 +1,11 @@
 // Constants and pure helpers shared by the canvas page, hooks and layers.
-export const GRID_SIZE = 40;
-
-// Grid color read from CSS custom property so it respects the active theme
-export function getCanvasGridColor() {
-  return (
-    getComputedStyle(document.documentElement)
-      .getPropertyValue("--canvas-grid")
-      .trim() || "rgba(50,70,65,0.10)"
-  );
-}
-
 // Default data payloads for each node type
 export const DEFAULT_NODE_DATA = {
   sticky: {
     color: "yellow",
-    fill: "#FEF3C7",
+    fill: "#FFD84A",
     text: "New note",
-    textColor: "#18181B",
+    textColor: "#14211E",
     width: 200,
     height: 160,
   },
@@ -71,17 +60,6 @@ export const RESIZABLE_NODE_TYPES = new Set([
   "triangle",
 ]);
 
-export const COLOR_FIELDS = {
-  sticky: ["fill", "textColor"],
-  text: ["color"],
-  rectangle: ["fill", "stroke"],
-  circle: ["fill", "stroke"],
-  arrow: ["color"],
-  diamond: ["fill", "stroke"],
-  triangle: ["fill", "stroke"],
-  line: ["color"],
-};
-
 export const NODE_TEXT_KEYS = {
   sticky: "text",
   text: "text",
@@ -114,22 +92,4 @@ export function snapArrowVector(dx, dy, shiftHeld) {
     }
   }
   return { dx, dy };
-}
-
-export function buildGridLines(stageWidth, stageHeight, scale, offsetX, offsetY) {
-  const lines = [];
-
-  const startX = Math.floor(-offsetX / scale / GRID_SIZE) * GRID_SIZE;
-  const startY = Math.floor(-offsetY / scale / GRID_SIZE) * GRID_SIZE;
-  const endX = startX + stageWidth / scale + GRID_SIZE * 2;
-  const endY = startY + stageHeight / scale + GRID_SIZE * 2;
-
-  for (let x = startX; x < endX; x += GRID_SIZE) {
-    lines.push({ points: [x, startY, x, endY], key: `vl-${x}` });
-  }
-  for (let y = startY; y < endY; y += GRID_SIZE) {
-    lines.push({ points: [startX, y, endX, y], key: `hl-${y}` });
-  }
-
-  return lines;
 }

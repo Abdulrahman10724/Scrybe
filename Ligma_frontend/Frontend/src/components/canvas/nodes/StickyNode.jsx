@@ -1,19 +1,24 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
+import Konva from "konva";
+import { Group, Text } from "react-konva";
+import LockBadge from "./LockBadge";
+import NotePaper from "./NotePaper";
+import useHandFont from "../../../hooks/canvas/useHandFont";
+import { DEFAULT_NODE_DATA } from "../canvasConfig";
+import { SELECTION_COLOR } from "../../../lib/canvas/mat";
+import {
+  fitNoteFontSize,
+  getNoteTilt,
+  isPlaceholderText,
+  NOTE_LINE_HEIGHT,
+  NOTE_PADDING,
+} from "../../../lib/canvas/note-paper";
 
-import { Group, Rect, Text } from "react-konva";
+const LEGACY_COLORS = { pink: "#FF9A83", blue: "#9CCBEA", green: "#C9E59B", orange: "#FFB868" };
 
-const STICKY_COLORS = {
-  yellow: "#FEF3C7",
-  pink: "#FCE7F3",
-  blue: "#DBEAFE",
-  green: "#D1FAE5",
-  orange: "#FFEDD5",
-};
-
-const WIDTH = 200;
-const HEIGHT = 160;
-const PADDING = 12;
-const CORNER_RADIUS = 10;
+const openedAt = Date.now();
+const landed = new Set();
+const prefersCalm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function StickyNode({
   node,
@@ -30,12 +35,62 @@ function StickyNode({
   isEditing,
 }) {
   const { x, y, data = {} } = node;
-  const color = data.fill || STICKY_COLORS[data.color] || STICKY_COLORS.yellow;
-  const text = data.text || "Double-click to edit";
-  const textColor = data.textColor || "#18181B";
-  const width = data.width || WIDTH;
-  const height = data.height || HEIGHT;
+  const text = data.text || "New note";
+  const width = data.width || DEFAULT_NODE_DATA.sticky.width;
+  const height = data.height || DEFAULT_NODE_DATA.sticky.height;
   const isLocked = Boolean(permissions?.isLocked);
+  const fontFamily = useHandFont();
+  const sheetRef = useRef(null);
+  const paperRef = useRef(null);
+  const tweensRef = useRef([]);
+
+  // The resize box marks a selected note; without one the note gets a line.
+  const isOutlined = isSelected && !permissions?.canResize;
+  // Straight while it is being worked on, so the resize box and the text
+  // editor line up with it.
+  const tilt = isSelected || isEditing ? 0 : getNoteTilt(node.id);
+
+  const settle = (sheetAttrs, lift, duration, easing) => {
+    tweensRef.current.forEach((tween) => tween.destroy());
+    tweensRef.current = [];
+    const sheet = sheetRef.current;
+    const paper = paperRef.current;
+    if (!sheet || !paper) return;
+    if (prefersCalm()) {
+      sheet.setAttrs(sheetAttrs);
+      paper.setAttr("lift", lift);
+      return;
+    }
+    tweensRef.current = [
+      new Konva.Tween({ node: sheet, duration, easing, ...sheetAttrs }),
+      new Konva.Tween({ node: paper, duration, easing: Konva.Easings.EaseOut, lift }),
+    ];
+    tweensRef.current.forEach((tween) => tween.play());
+  };
+
+  // A note made during this visit drops onto the mat, once.
+  useLayoutEffect(() => {
+    const isNew = new Date(node.createdAt || 0).getTime() > openedAt && !landed.has(node.id);
+    if (!isNew) return;
+    landed.add(node.id);
+    if (prefersCalm()) return;
+    sheetRef.current.setAttrs({ scaleX: 1.14, scaleY: 1.14, rotation: tilt + 5 });
+    paperRef.current.setAttr("lift", 1);
+    settle({ scaleX: 1, scaleY: 1, rotation: tilt }, 0, 0.38, Konva.Easings.BackEaseOut);
+    // Runs on mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Picking a note up or putting it down straightens or tilts it; finish any
+  // running movement at that angle.
+  const shownTiltRef = useRef(tilt);
+  useLayoutEffect(() => {
+    if (shownTiltRef.current === tilt) return;
+    shownTiltRef.current = tilt;
+    settle({ scaleX: 1, scaleY: 1, rotation: tilt }, 0, 0.18, Konva.Easings.EaseOut);
+  }, [tilt]);
+
+  useEffect(() => () => tweensRef.current.forEach((tween) => tween.destroy()), []);
 
   return (
     <Group
@@ -45,6 +100,7 @@ function StickyNode({
       draggable={permissions?.canMove}
       onDragStart={(e) => {
         e.cancelBubble = true;
+        settle({ scaleX: 1.05, scaleY: 1.05, rotation: tilt + 2 }, 1, 0.14, Konva.Easings.EaseOut);
       }}
       onDragMove={(e) => {
         e.cancelBubble = true;
@@ -52,6 +108,7 @@ function StickyNode({
       }}
       onDragEnd={(e) => {
         e.cancelBubble = true;
+        settle({ scaleX: 1, scaleY: 1, rotation: tilt }, 0, 0.32, Konva.Easings.BackEaseOut);
         onDragEnd(node.id, e.target.x(), e.target.y());
       }}
       onClick={() => onClick(node.id)}
@@ -63,58 +120,36 @@ function StickyNode({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {/* Shadow */}
-      <Rect
-        x={3}
-        y={4}
-        width={width}
-        height={height}
-        cornerRadius={CORNER_RADIUS}
-        fill="rgba(0,0,0,0.08)"
-        listening={false}
-        perfectDrawEnabled={false}
-      />
-      {/* Card body */}
-      <Rect
-        width={width}
-        height={height}
-        fill={color}
-        cornerRadius={CORNER_RADIUS}
-        stroke={isSelected ? "#6366F1" : "transparent"}
-        strokeWidth={isSelected ? 2 : 0}
-        opacity={isLocked ? 0.82 : 1}
-        perfectDrawEnabled={false}
-      />
-      {/* Text content — hidden while the HTML textarea overlay is editing
-          this node, to avoid a stale "ghost" duplicate showing underneath. */}
-      {!isEditing && (
-        <Text
-          x={PADDING}
-          y={PADDING}
-          width={width - PADDING * 2}
-          height={height - PADDING * 2}
-          text={text}
-          fontSize={13}
-          fontFamily="Inter, system-ui, sans-serif"
-          fill={textColor}
-          wrap="word"
-          ellipsis
-          listening={false}
+      <Group ref={sheetRef} x={width / 2} y={height / 2} offsetX={width / 2} offsetY={height / 2} rotation={tilt}>
+        <NotePaper
+          ref={paperRef}
+          width={width}
+          height={height}
+          fill={data.fill || LEGACY_COLORS[data.color]}
+          stroke={isOutlined ? SELECTION_COLOR : undefined}
+          strokeWidth={isOutlined ? 2 : 0}
         />
-      )}
-      {isLocked && (
-        <Text
-          x={width - 52}
-          y={8}
-          width={44}
-          text="Locked"
-          fontSize={10}
-          fontFamily="Inter, system-ui, sans-serif"
-          fill="#991B1B"
-          align="right"
-          listening={false}
-        />
-      )}
+        {/* Hidden while the HTML textarea is editing this note */}
+        {!isEditing && (
+          <Text
+            x={NOTE_PADDING}
+            y={NOTE_PADDING}
+            width={width - NOTE_PADDING * 2}
+            height={height - NOTE_PADDING * 2}
+            text={text}
+            fontSize={fitNoteFontSize(text, width, height)}
+            fontFamily={fontFamily}
+            fontStyle="500"
+            lineHeight={NOTE_LINE_HEIGHT}
+            fill={data.textColor || "#14211E"}
+            opacity={isPlaceholderText(text) ? 0.55 : 1}
+            wrap="word"
+            ellipsis
+            listening={false}
+          />
+        )}
+        {isLocked && <LockBadge x={width - 26} y={4} />}
+      </Group>
     </Group>
   );
 }

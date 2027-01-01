@@ -1,6 +1,9 @@
 import React from "react";
 import { Group, Rect, Text } from "react-konva";
-import useInkColor from "../../../hooks/canvas/useInkColor";
+import LockBadge from "./LockBadge";
+import useHandFont from "../../../hooks/canvas/useHandFont";
+import { inkOnMat as ink } from "../../../lib/canvas/ink";
+import { SELECTION_COLOR } from "../../../lib/canvas/mat";
 
 const WIDTH = 180;
 const MIN_HEIGHT = 36;
@@ -20,7 +23,7 @@ function TextNode({
   onMouseLeave,
   isEditing,
 }) {
-  const ink = useInkColor();
+  const fontFamily = useHandFont();
   const { x, y, data = {} } = node;
   const text = data.text ?? "Text block";
   const fontSize = data.fontSize || 16;
@@ -66,9 +69,9 @@ function TextNode({
           width={width + 8}
           height={height + 8}
           cornerRadius={6}
-          stroke="#6366F1"
+          stroke={SELECTION_COLOR}
           strokeWidth={2}
-          fill="rgba(99, 102, 241, 0.05)"
+          fill="rgba(143, 208, 255, 0.08)"
           dash={[4, 3]}
           perfectDrawEnabled={false}
         />
@@ -81,24 +84,12 @@ function TextNode({
           height={height - PADDING * 2}
           text={text}
           fontSize={fontSize}
-          fontFamily="Inter, system-ui, sans-serif"
+          fontFamily={fontFamily}
           fill={color}
           wrap="word"
         />
       )}
-      {isLocked && (
-        <Text
-          x={width - 52}
-          y={8}
-          width={44}
-          text="Locked"
-          fontSize={10}
-          fontFamily="Inter, system-ui, sans-serif"
-          fill="#991B1B"
-          align="right"
-          listening={false}
-        />
-      )}
+      {isLocked && <LockBadge x={width - 26} y={4} />}
     </Group>
   );
 }

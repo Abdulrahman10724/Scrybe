@@ -19,7 +19,7 @@ function App() {
   return (
     <Provider store={store}>
       <AppBootstrap />
-      <Toaster position="bottom-right" richColors theme="system" />
+      <Toaster position="top-center" richColors theme="system" />
     </Provider>
   );
 }

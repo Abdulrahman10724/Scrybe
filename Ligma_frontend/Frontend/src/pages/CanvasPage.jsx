@@ -1,4 +1,4 @@
-import { MessageSquare, Loader2, Trash2 } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import ToolStylePanel from "../components/canvas/ToolStylePanel";
 import CanvasToolbar from "../components/canvas/CanvasToolbar";
 import CanvasPresenceLayer from "../components/presence/CanvasPresenceLayer";
@@ -51,6 +51,8 @@ export default function CanvasPage() {
     activeTool,
     toolStrokeColor,
     setToolStrokeColor,
+    toolNoteColor,
+    setToolNoteColor,
     toolFillColor,
     setToolFillColor,
     toolStrokeWidth,
@@ -67,7 +69,6 @@ export default function CanvasPage() {
     handleTouchMove,
     handleTouchEnd,
     handleStageClick,
-    gridLines,
     sortedNodes,
     nodeHandlers,
     draggingNodeId,
@@ -75,8 +76,7 @@ export default function CanvasPage() {
     dragLayerRef,
     commitViewport,
     creationDraft,
-    arrowDraft,
-    arrowShapeRef,
+    setCreationDraft,
     remoteDraft,
     transformerRef,
     isTouchDevice,
@@ -99,7 +99,6 @@ export default function CanvasPage() {
     editingNodeId,
     inspectorMin,
     selectedNodePermissions,
-    inspectorColors,
     hoveredTooltip,
     hoveredBounds,
     remoteEditLocks,
@@ -117,14 +116,11 @@ export default function CanvasPage() {
     handleStagePointerDown,
     handleStagePointerMove,
     handleStagePointerUp,
-    gridColor,
     buildPresetData,
-    draftRectRef,
-    draftPolygonRef,
-    draftTextRectRef,
+    handlePointerLeave,
+    isPointerOnStage,
+    draftShapeRef,
     draftTextLabelRef,
-    draftCircleRef,
-    draftLineRef,
     setInspectorMin,
     setSelectedNodeIds,
     handleNodeDoubleClick,
@@ -145,44 +141,26 @@ export default function CanvasPage() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden bg-[color:var(--canvas-background)]"
+      className="relative isolate h-full w-full overflow-hidden bg-[color:var(--canvas-background)]"
     >
-      {/* Loading Overlay */}
       {loading && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[color:var(--bg-primary)]/80 backdrop-blur-sm">
-          <div className="flex items-center gap-2 text-[color:var(--text-secondary)]">
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span className="text-sm">Loading canvas…</span>
-          </div>
-        </div>
+        <p role="status" className="tool-tray absolute left-1/2 top-4 z-30 -translate-x-1/2 px-4 py-2 text-sm">
+          Loading the desk…
+        </p>
       )}
 
-      {/* Delete button for selected node */}
-      {selectedNodeIds.length > 0 && canEditCanvas && (
-        <div className="absolute top-[72px] right-2 md:top-4 md:right-4 z-20">
-          <button
-            onClick={handleDeleteSelected}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[color:var(--bg-surface)] border border-[color:var(--border)] text-[color:var(--danger)] text-sm font-medium shadow-md hover:bg-[color:var(--danger)]/10 transition-colors"
-          >
-            <Trash2 className="w-4 h-4" />
-            Delete node
-          </button>
-        </div>
-      )}
-
-      {/* Cursor hint when tool is active */}
       {activeTool !== "select" && (
-        <div className="absolute top-[64px] md:top-[84px] left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-          <span className="bg-[color:var(--accent)] text-white text-xs font-medium px-3 py-1.5 rounded-full shadow-md">
-            Drag to draw · tap to place {activeTool}
-          </span>
-        </div>
+        <p className="tool-tray pointer-events-none absolute left-1/2 top-4 z-20 -translate-x-1/2 whitespace-nowrap px-4 py-2 text-sm max-sm:top-16">
+          {isTouchDevice ? "Tap to place, drag to size" : "Click to place, drag to size. Esc to stop."}
+        </p>
       )}
 
       <ToolStylePanel
         tool={activeTool}
         strokeColor={toolStrokeColor}
         onStrokeColorChange={setToolStrokeColor}
+        noteColor={toolNoteColor}
+        onNoteColorChange={setToolNoteColor}
         fillColor={toolFillColor}
         onFillColorChange={setToolFillColor}
         strokeWidth={toolStrokeWidth}
@@ -204,7 +182,6 @@ export default function CanvasPage() {
         handleTouchMove={handleTouchMove}
         handleTouchEnd={handleTouchEnd}
         handleStageClick={handleStageClick}
-        gridLines={gridLines}
         sortedNodes={sortedNodes}
         nodeHandlers={nodeHandlers}
         selectedNodeIds={selectedNodeIds}
@@ -216,8 +193,6 @@ export default function CanvasPage() {
         getNodeBounds={getNodeBounds}
         dragLayerRef={dragLayerRef}
         creationDraft={creationDraft}
-        arrowDraft={arrowDraft}
-        arrowShapeRef={arrowShapeRef}
         remoteDraft={remoteDraft}
         transformerRef={transformerRef}
         isTouchDevice={isTouchDevice}
@@ -229,14 +204,11 @@ export default function CanvasPage() {
         handleStagePointerDown={handleStagePointerDown}
         handleStagePointerMove={handleStagePointerMove}
         handleStagePointerUp={handleStagePointerUp}
-        gridColor={gridColor}
         buildPresetData={buildPresetData}
-        draftRectRef={draftRectRef}
-        draftPolygonRef={draftPolygonRef}
-        draftTextRectRef={draftTextRectRef}
+        handlePointerLeave={handlePointerLeave}
+        ghostPoint={isPointerOnStage ? localCursor : null}
+        draftShapeRef={draftShapeRef}
         draftTextLabelRef={draftTextLabelRef}
-        draftCircleRef={draftCircleRef}
-        draftLineRef={draftLineRef}
       />
 
       <CanvasPresenceLayer
@@ -255,6 +227,8 @@ export default function CanvasPage() {
         createZone={createZone}
         updateZone={updateZone}
         removeZone={removeZone}
+        drawnZone={creationDraft?.isPlaced ? creationDraft : null}
+        onDrawnZoneDone={() => setCreationDraft(null)}
       />
 
       <CanvasNodeBadges
@@ -266,20 +240,24 @@ export default function CanvasPage() {
         hoveredBounds={hoveredBounds}
         remoteEditLocks={remoteEditLocks}
         nodesMap={nodesMap}
+        getNodeBounds={getNodeBounds}
       />
 
-      <NodeInspectorPanel
-        selectedNode={selectedNode}
-        selectedNodeBounds={selectedNodeBounds}
-        editingNodeId={editingNodeId}
-        inspectorMin={inspectorMin}
-        selectedNodePermissions={selectedNodePermissions}
-        inspectorColors={inspectorColors}
-        setInspectorMin={setInspectorMin}
-        setSelectedNodeIds={setSelectedNodeIds}
-        handleNodeDoubleClick={handleNodeDoubleClick}
-        handleInspectorChange={handleInspectorChange}
-      />
+      {activeTool === "select" && (
+        <NodeInspectorPanel
+          selectedNode={selectedNode}
+          selectedCount={selectedNodeIds.length}
+          editingNodeId={editingNodeId}
+          inspectorMin={inspectorMin}
+          canDelete={canEditCanvas}
+          selectedNodePermissions={selectedNodePermissions}
+          setInspectorMin={setInspectorMin}
+          setSelectedNodeIds={setSelectedNodeIds}
+          handleNodeDoubleClick={handleNodeDoubleClick}
+          handleInspectorChange={handleInspectorChange}
+          onDelete={handleDeleteSelected}
+        />
+      )}
 
       <NodeTextEditor
         viewport={viewport}
@@ -301,8 +279,6 @@ export default function CanvasPage() {
       <CanvasToolbar
         activeTool={activeTool}
         onToolChange={setActiveTool}
-        activeColor={toolFillColor}
-        onColorChange={setToolFillColor}
         canEdit={canEditCanvas}
         selectedNode={selectedNode}
         isLead={isLead}
@@ -319,33 +295,30 @@ export default function CanvasPage() {
         draftAllowedUserIds={draftAllowedUserIds}
         toggleDraftPermission={toggleDraftPermission}
       />
-      {/* Zoom indicator */}
-      <div className="hidden sm:block absolute bottom-6 right-16 z-10 text-xs text-[color:var(--foreground-muted)] bg-[color:var(--surface)] border border-[color:var(--border)] rounded-lg px-2.5 py-1.5 shadow-sm font-mono select-none">
-        {Math.round(viewport.scale * 100)}%
-      </div>
 
-      {/* Chat drawer toggle button — bottom-right, does not overlap zoom controls */}
+      <p aria-label="Zoom" className="tool-tray absolute bottom-5 right-[76px] z-10 hidden h-9 items-center px-3 text-sm tabular-nums lg:flex">
+        {Math.round(viewport.scale * 100)}%
+      </p>
+
       <button
         type="button"
         onClick={() => setIsChatDrawerOpen((v) => !v)}
-        title={isChatDrawerOpen ? "Close team chat" : "Open team chat"}
+        title="Team chat"
         aria-label={isChatDrawerOpen ? "Close team chat" : "Open team chat"}
-        className={[
-          "absolute bottom-6 right-4 z-20 w-9 h-9 rounded-xl flex items-center justify-center border shadow-[var(--shadow-sm)] transition-all duration-150",
-          isChatDrawerOpen
-            ? "bg-[color:var(--primary)] border-[color:var(--primary)] text-[color:var(--primary-foreground)]"
-            : "bg-[color:var(--surface)] border-[color:var(--border)] text-[color:var(--foreground-secondary)] hover:border-[color:var(--primary)]/50 hover:text-[color:var(--primary)]",
-        ].join(" ")}
+        aria-expanded={isChatDrawerOpen}
+        className="paper-sheet absolute right-2 top-3 z-20 grid h-11 w-11 cursor-pointer place-items-center hover:bg-[color:var(--surface-hover)] lg:bottom-4 lg:right-4 lg:top-auto"
       >
-        <MessageSquare className="w-4 h-4" />
+        <MessageSquare className="h-5 w-5" />
       </button>
 
-      {/* Empty state */}
-      {!loading && nodes.length === 0 && (
-        <div className="absolute inset-0 z-10 pointer-events-none flex flex-col items-center justify-center gap-3">
-          <p className="text-[color:var(--text-secondary)] text-sm font-medium opacity-60">
-            Select a tool and click to place your first node
-          </p>
+      {!loading && nodes.length === 0 && zones.length === 0 && activeTool === "select" && (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-6 text-center text-[color:var(--mat-ink)]">
+          <div>
+            <p className="text-2xl font-semibold">This desk is empty</p>
+            <p className="mt-2 text-base">
+              {canEditCanvas ? "Pick a tool below and put down the first note." : "Notes will show up here as your team adds them."}
+            </p>
+          </div>
         </div>
       )}
       {/* CanvasChatDrawer — presentational open/close, reuses existing chat components */}

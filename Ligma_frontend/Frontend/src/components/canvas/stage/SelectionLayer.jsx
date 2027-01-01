@@ -1,5 +1,6 @@
 import { Transformer } from "react-konva";
 import { MIN_DIMENSIONS } from "../canvasConfig";
+import { SELECTION_COLOR } from "../../../lib/canvas/mat";
 
 // Resize handles for the selected node. Rendered inside the nodes layer, as before.
 export default function SelectionLayer({
@@ -14,6 +15,9 @@ export default function SelectionLayer({
       rotateEnabled={false}
       anchorSize={isTouchDevice ? 22 : 10}
       anchorCornerRadius={isTouchDevice ? 11 : 2}
+      anchorStroke="#14211E"
+      anchorFill="#FFFFFF"
+      borderStroke={SELECTION_COLOR}
       anchorStrokeWidth={2}
       borderStrokeWidth={isTouchDevice ? 2 : 1}
       padding={isTouchDevice ? 6 : 0}

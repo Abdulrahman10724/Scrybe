@@ -5,7 +5,7 @@ export default function MobileBottomNav({ navigation }) {
   return (
     <nav
       aria-label="Workspace navigation"
-      className="lg:hidden shrink-0 flex items-stretch border-t border-[color:var(--border)] bg-[color:var(--surface)] pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden shrink-0 flex items-stretch bg-[color:var(--tray)] text-[color:var(--tray-ink)] pb-[env(safe-area-inset-bottom)]"
     >
       {navigation.map(({ name, href, icon: Icon }) => (
         <NavLink
@@ -13,8 +13,8 @@ export default function MobileBottomNav({ navigation }) {
           to={href}
           className={({ isActive }) =>
             cn(
-              "flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
-              isActive ? "text-[color:var(--primary)]" : "text-[color:var(--foreground-muted)]"
+              "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-t-[3px] py-1.5 text-xs transition-colors",
+              isActive ? "border-[color:var(--note)] font-semibold" : "border-transparent opacity-80"
             )
           }
         >

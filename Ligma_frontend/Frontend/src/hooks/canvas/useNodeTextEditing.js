@@ -1,6 +1,7 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { computeNodePermissions } from "../useNodePermissions";
 import { NODE_TEXT_KEYS } from "../../components/canvas/canvasConfig";
+import { isPlaceholderText } from "../../lib/canvas/note-paper";
 import { updateCanvasNode, upsertNodeLocally } from "../../redux/canvasSlice";
 import { toast } from "sonner";
 
@@ -19,73 +20,125 @@ export default function useNodeTextEditing(ctx) {
     setEditingNodeId,
     getNodeTextValue,
     remoteEditLocks,
+    emit,
     emitWithAck,
     setSelectedNodeIds,
     setEditingValue,
-    selectedNode,
-    prevEditingNodeIdRef,
   } = ctx;
 
-  const handleEditorSave = useCallback(async () => {
-    if (!editingNodeId || savingTextRef.current) return;
-    savingTextRef.current = true;
+  // What the editor starts with: starter text shows as an empty field.
+  const getEditableText = useCallback(
+    (node) => {
+      const text = getNodeTextValue(node);
+      return isPlaceholderText(text) ? "" : text;
+    },
+    [getNodeTextValue],
+  );
 
-    // Cancel any in-flight live-typing broadcast so a stale value can't
-    // overwrite the just-committed correct text on remote clients
-    if (textEmitTimerRef.current) {
-      clearTimeout(textEmitTimerRef.current);
-      textEmitTimerRef.current = null;
-    }
+  // Cancel the live-typing broadcast so a late value can't overwrite the
+  // final text on teammates' screens.
+  const stopLiveTyping = useCallback(() => {
+    clearTimeout(textEmitTimerRef.current);
+    textEmitTimerRef.current = null;
     pendingTextValueRef.current = null;
+  }, [pendingTextValueRef, textEmitTimerRef]);
 
+  // Close without saving. Teammates may have seen the typing live, so their
+  // screens get the stored text back.
+  const discardEdit = useCallback(() => {
+    stopLiveTyping();
     const node = nodesMap[editingNodeId];
-    if (!node) {
-      savingTextRef.current = false;
-      return;
+    if (node) {
+      emit("canvas:text", { workspaceId, nodeId: node.id, value: getNodeTextValue(node) });
     }
+    setEditingNodeId(null);
+  }, [editingNodeId, emit, getNodeTextValue, nodesMap, setEditingNodeId, stopLiveTyping, workspaceId]);
 
-    if (!computeNodePermissions(node, workspaceRole, currentUser?.id).canEdit) {
-      savingTextRef.current = false;
+  // Resolves to true once the editor is closed, false if the text could not
+  // be saved; the editor then stays open with the text still in it.
+  const saveText = useCallback(async () => {
+    const node = nodesMap[editingNodeId];
+    if (!node || !computeNodePermissions(node, workspaceRole, currentUser?.id).canEdit) {
+      stopLiveTyping();
       setEditingNodeId(null);
-      return;
+      return true;
+    }
+    if (editingValue === getEditableText(node)) {
+      discardEdit();
+      return true;
     }
 
+    stopLiveTyping();
     const textKey = NODE_TEXT_KEYS[node.type];
-    const nextData = { ...(node.data || {}), [textKey]: editingValue };
-
     const result = await dispatch(
       updateCanvasNode({
         workspaceId,
         nodeId: editingNodeId,
         // The text version we started editing from; the server refuses
         // (409) if someone saved newer text meanwhile.
-        payload: { data: nextData, expectedTextVersion: node.textVersion ?? 0 },
+        payload: {
+          data: { ...(node.data || {}), [textKey]: editingValue },
+          expectedTextVersion: node.textVersion ?? 0,
+        },
       }),
     );
 
-    savingTextRef.current = false;
-
     if (updateCanvasNode.rejected.match(result)) {
-      if (result.meta?.conflict) {
-        // Keep their text: show the latest version instead of overwriting.
-        if (result.meta.node) dispatch(upsertNodeLocally(result.meta.node));
-        toast.warning("This note was changed by someone else while you were editing. Showing the latest text.");
-        setEditingNodeId(null);
-        return;
+      if (!result.meta?.conflict) {
+        toast.error(result.payload || "Failed to update node");
+        return false;
       }
-      toast.error(result.payload || "Failed to update node");
-      return;
+      // Keep their text: show the latest version instead of overwriting.
+      if (result.meta.node) dispatch(upsertNodeLocally(result.meta.node));
+      toast.warning("This note was changed by someone else while you were editing. Showing the latest text.");
     }
 
     setEditingNodeId(null);
+    return true;
   }, [
     dispatch,
+    discardEdit,
     editingNodeId,
     editingValue,
+    getEditableText,
     nodesMap,
+    setEditingNodeId,
+    stopLiveTyping,
     workspaceId,
     workspaceRole,
-    currentUser?.id, pendingTextValueRef, savingTextRef, setEditingNodeId, textEmitTimerRef]);
+    currentUser?.id,
+  ]);
+
+  // Blur, Enter and a click on the mat can all ask for the same save: they
+  // share one request and its outcome.
+  const handleEditorSave = useCallback(() => {
+    if (!editingNodeId) return Promise.resolve(true);
+    if (!savingTextRef.current) {
+      savingTextRef.current = saveText().finally(() => {
+        savingTextRef.current = null;
+      });
+    }
+    return savingTextRef.current;
+  }, [editingNodeId, saveText, savingTextRef]);
+
+  const openEditor = useCallback(
+    (node) => {
+      setSelectedNodeIds([node.id]);
+      setEditingNodeId(node.id);
+      setEditingValue(getEditableText(node));
+    },
+    [getEditableText, setEditingNodeId, setEditingValue, setSelectedNodeIds],
+  );
+
+  // A node made a moment ago: nobody else can be editing it, so the editor
+  // opens without waiting for the lock.
+  const openNewNodeEditor = useCallback(
+    (node) => {
+      openEditor(node);
+      emit("canvas:editing", { workspaceId, nodeId: node.id });
+    },
+    [emit, openEditor, workspaceId],
+  );
 
   const handleNodeDoubleClick = useCallback(
     async (nodeId) => {
@@ -107,41 +160,33 @@ export default function useNodeTextEditing(ctx) {
       }
       // No ack (offline): edit anyway; the textVersion check protects saves.
 
-      setSelectedNodeIds([nodeId]);
-      setEditingNodeId(nodeId);
-      setEditingValue(getNodeTextValue(node));
+      openEditor(node);
     },
     // emitWithAck is recreated every render; it has no state of its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [getNodeTextValue, nodesMap, workspaceRole, currentUser?.id, remoteEditLocks, workspaceId],
+    [openEditor, nodesMap, workspaceRole, currentUser?.id, remoteEditLocks, workspaceId],
   );
-
-  useEffect(() => {
-    const previous = prevEditingNodeIdRef.current;
-    if (previous && previous !== editingNodeId) {
-      // selection changed away from the node that was being edited — flush it
-      handleEditorSave();
-    }
-    prevEditingNodeIdRef.current = editingNodeId;
-  }, [selectedNode?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleEditorKeyDown = useCallback(
     async (event) => {
+      if (event.nativeEvent.isComposing) return;
+
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
         await handleEditorSave();
       }
 
       if (event.key === "Escape") {
-        setEditingNodeId(null);
+        discardEdit();
       }
     },
-    [handleEditorSave, setEditingNodeId],
+    [discardEdit, handleEditorSave],
   );
 
   return {
     handleEditorSave,
     handleNodeDoubleClick,
     handleEditorKeyDown,
+    openNewNodeEditor,
   };
 }

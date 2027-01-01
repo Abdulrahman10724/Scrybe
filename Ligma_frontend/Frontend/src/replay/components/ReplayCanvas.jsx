@@ -8,19 +8,16 @@
 // wired: no drag, no click, no context menu, no keyboard shortcuts.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
-import { Layer, Line, Stage } from "react-konva";
+import { Layer, Stage } from "react-konva";
 
 import { selectReplayNodes } from "../replaySlice";
 import StickyNode from "../../components/canvas/nodes/StickyNode";
 import TextNode from "../../components/canvas/nodes/TextNode";
 import ShapeNode from "../../components/canvas/nodes/ShapeNode";
 import ArrowNode from "../../components/canvas/nodes/ArrowNode";
-
-const GRID_SIZE = 40;
-const GRID_COLOR_LIGHT = "#E4E4E7";
-const GRID_COLOR_DARK = "#2A2A31";
+import MatLayer from "../../components/canvas/stage/MatLayer";
 
 // Frozen "no-op" callbacks — the node components require these props but the
 // replay canvas is strictly read-only. Every callback is a silent stub.
@@ -47,22 +44,6 @@ const READ_ONLY_PERMISSIONS = Object.freeze({
   canLock: false,
   isLocked: false,
 });
-
-function buildGridLines(width, height, scale, offsetX, offsetY) {
-  const lines = [];
-  const startX = Math.floor(-offsetX / scale / GRID_SIZE) * GRID_SIZE;
-  const startY = Math.floor(-offsetY / scale / GRID_SIZE) * GRID_SIZE;
-  const endX = startX + width / scale + GRID_SIZE * 2;
-  const endY = startY + height / scale + GRID_SIZE * 2;
-
-  for (let x = startX; x < endX; x += GRID_SIZE) {
-    lines.push({ points: [x, startY, x, endY], key: `vl-${x}` });
-  }
-  for (let y = startY; y < endY; y += GRID_SIZE) {
-    lines.push({ points: [startX, y, endX, y], key: `hl-${y}` });
-  }
-  return lines;
-}
 
 function renderReplayNode(node) {
   // Every node type flows through its live component but with locked-down
@@ -104,17 +85,7 @@ export default function ReplayCanvas() {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
-  const [isDarkMode, setIsDarkMode] = useState(false);
   const [viewport, setViewport] = useState({ x: 0, y: 0, scale: 1 });
-
-  // ── Dark mode sync (mirrors CanvasPage) ────────────────────────────────────
-  useEffect(() => {
-    const mql = window.matchMedia("(prefers-color-scheme: dark)");
-    setIsDarkMode(mql.matches || document.documentElement.classList.contains("dark"));
-    const handler = (e) => setIsDarkMode(e.matches);
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, []);
 
   // ── Fit stage to container ────────────────────────────────────────────────
   useEffect(() => {
@@ -165,17 +136,10 @@ export default function ReplayCanvas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes.length, dimensions.width, dimensions.height]);
 
-  const gridLines = useMemo(
-    () => buildGridLines(dimensions.width, dimensions.height, viewport.scale, viewport.x, viewport.y),
-    [dimensions.width, dimensions.height, viewport.scale, viewport.x, viewport.y]
-  );
-
-  const gridColor = isDarkMode ? GRID_COLOR_DARK : GRID_COLOR_LIGHT;
-
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full bg-[color:var(--bg-primary)] select-none replay-canvas-root"
+      className="relative w-full h-full bg-[color:var(--mat)] select-none replay-canvas-root"
       // Belt & suspenders: block all pointer interactions so nothing can leak
       // through to the underlying Konva stage. Any click also gets swallowed.
       style={{ cursor: "not-allowed" }}
@@ -190,17 +154,7 @@ export default function ReplayCanvas() {
         scaleY={viewport.scale}
         listening={false}
       >
-        <Layer listening={false}>
-          {gridLines.map((line) => (
-            <Line
-              key={line.key}
-              points={line.points}
-              stroke={gridColor}
-              strokeWidth={1 / viewport.scale}
-              opacity={0.4}
-            />
-          ))}
-        </Layer>
+        <MatLayer viewport={viewport} dimensions={dimensions} />
         <Layer listening={false}>{nodes.map(renderReplayNode)}</Layer>
       </Stage>
 
@@ -212,8 +166,8 @@ export default function ReplayCanvas() {
               <path d="M9 9h6M9 13h6M9 17h4" />
             </svg>
           </div>
-          <p className="text-sm font-semibold text-[color:var(--text-primary)]">Empty Canvas</p>
-          <p className="text-xs text-[color:var(--text-secondary)] max-w-xs">
+          <p className="text-base font-semibold text-[color:var(--mat-ink)]">Empty canvas</p>
+          <p className="text-sm text-[color:var(--mat-ink)] max-w-xs">
             You are before the first event. Press <span className="font-semibold">Play</span> or drag the timeline to begin the reconstruction.
           </p>
         </div>

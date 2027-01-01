@@ -214,27 +214,26 @@ export default function useNodeDrag(ctx) {
   );
 
   const handleNodeClick = useCallback(
-      async (nodeId, isAdditiveSelection) => {
-  const now = Date.now();
-  if (lastNodeClickRef.current.id === nodeId && now - lastNodeClickRef.current.t < 400) return;
-  lastNodeClickRef.current = { id: nodeId, t: now };
+    async (nodeId, isAdditiveSelection) => {
+      // The second click of a double-click must not undo the first.
+      const now = Date.now();
+      const last = lastNodeClickRef.current;
+      if (last.id === nodeId && now - last.t < 400) return;
+      lastNodeClickRef.current = { id: nodeId, t: now };
 
-  if (editingNodeId && editingNodeId !== nodeId) {
-        await handleEditorSave();
-      }
+      if (editingNodeId && editingNodeId !== nodeId && !(await handleEditorSave())) return;
 
-    setSelectedNodeIds((previous) => {
-      if (isAdditiveSelection) {
-        if (previous.includes(nodeId)) {
-          return previous.filter((id) => id !== nodeId);
+      setSelectedNodeIds((previous) => {
+        if (isAdditiveSelection) {
+          return previous.includes(nodeId)
+            ? previous.filter((id) => id !== nodeId)
+            : [...previous, nodeId];
         }
-
-        return [...previous, nodeId];
-      }
-
-      return previous.length === 1 && previous[0] === nodeId ? [] : [nodeId];
-    });
-  }, [lastNodeClickRef, setSelectedNodeIds]);
+        return previous.length === 1 && previous[0] === nodeId ? [] : [nodeId];
+      });
+    },
+    [editingNodeId, handleEditorSave, lastNodeClickRef, setSelectedNodeIds],
+  );
 
   return {
     handleNodeDragEnd,

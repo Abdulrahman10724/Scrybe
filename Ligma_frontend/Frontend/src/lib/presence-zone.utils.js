@@ -1,18 +1,18 @@
-const DEFAULT_ZONE_COLOR = "#7C3AED";
+const DEFAULT_ZONE_COLOR = "#9CCBEA";
 
 export const ZONE_COLOR_PRESETS = [
-  "#7C3AED",
-  "#2563EB",
-  "#0EA5E9",
-  "#059669",
-  "#D97706",
-  "#DC2626",
-  "#DB2777",
-  "#52525B",
+  "#9CCBEA",
+  "#FFD84A",
+  "#FF9A83",
+  "#C9E59B",
+  "#E3B7E8",
+  "#FFB868",
+  "#FDFDFB",
+  "#C7CFCC",
 ];
 
 export function hexToRgba(hex, alpha = 1) {
-  if (!hex) return `rgba(124, 58, 237, ${alpha})`;
+  if (!hex) return `rgba(156, 203, 234, ${alpha})`;
   const normalized = hex.replace("#", "");
   const value = normalized.length === 3
     ? normalized.split("").map((part) => part + part).join("")
@@ -91,7 +91,7 @@ export function buildZonePayload(zone) {
 }
 
 export const DEFAULT_ZONE_DRAFT = {
-  name: "Focus Zone",
+  name: "",
   description: "",
   color: DEFAULT_ZONE_COLOR,
 };

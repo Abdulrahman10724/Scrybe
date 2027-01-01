@@ -1,4 +1,4 @@
-import GridLayer from "./GridLayer";
+import MatLayer from "./MatLayer";
 import NodesLayer from "./NodesLayer";
 import RemoteCursorsLayer from "./RemoteCursorsLayer";
 import { Layer, Stage } from "react-konva";
@@ -14,7 +14,6 @@ export default function CanvasStage({
   handleTouchMove,
   handleTouchEnd,
   handleStageClick,
-  gridLines,
   sortedNodes,
   nodeHandlers,
   selectedNodeIds,
@@ -26,8 +25,6 @@ export default function CanvasStage({
   getNodeBounds,
   dragLayerRef,
   creationDraft,
-  arrowDraft,
-  arrowShapeRef,
   remoteDraft,
   transformerRef,
   isTouchDevice,
@@ -39,14 +36,11 @@ export default function CanvasStage({
   handleStagePointerDown,
   handleStagePointerMove,
   handleStagePointerUp,
-  gridColor,
+  handlePointerLeave,
+  ghostPoint,
   buildPresetData,
-  draftRectRef,
-  draftPolygonRef,
-  draftTextRectRef,
+  draftShapeRef,
   draftTextLabelRef,
-  draftCircleRef,
-  draftLineRef,
 }) {
   return (
     <Stage
@@ -71,6 +65,7 @@ export default function CanvasStage({
         if (isEmulatedMouse()) return;
         handleStagePointerUp();
       }}
+      onMouseLeave={handlePointerLeave}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -91,12 +86,7 @@ export default function CanvasStage({
       }}
       style={{ cursor: activeTool === "select" ? "grab" : "crosshair", touchAction: "none" }}
     >
-      {/* Grid layer */}
-      <GridLayer
-        viewport={viewport}
-        gridLines={gridLines}
-        gridColor={gridColor}
-      />
+      <MatLayer viewport={viewport} dimensions={dimensions} />
 
       {/* Nodes layer */}
       <NodesLayer
@@ -113,20 +103,15 @@ export default function CanvasStage({
         canEditCanvas={canEditCanvas}
         getNodeBounds={getNodeBounds}
         creationDraft={creationDraft}
-        arrowDraft={arrowDraft}
-        arrowShapeRef={arrowShapeRef}
         remoteDraft={remoteDraft}
         transformerRef={transformerRef}
         isTouchDevice={isTouchDevice}
         selectedNode={selectedNode}
         isShiftPressed={isShiftPressed}
         buildPresetData={buildPresetData}
-        draftRectRef={draftRectRef}
-        draftPolygonRef={draftPolygonRef}
-        draftTextRectRef={draftTextRectRef}
+        ghostPoint={ghostPoint}
+        draftShapeRef={draftShapeRef}
         draftTextLabelRef={draftTextLabelRef}
-        draftCircleRef={draftCircleRef}
-        draftLineRef={draftLineRef}
       />
 
       {/* The node being dragged is moved here for the duration of the drag. */}
@@ -135,6 +120,7 @@ export default function CanvasStage({
       {/* Remote cursors */}
       <RemoteCursorsLayer
         remoteCursors={remoteCursors}
+        scale={viewport.scale}
       />
     </Stage>
   );
