@@ -6,3 +6,5 @@ export function getPersonColor(userId) {
   for (const char of String(userId)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return PERSON_COLORS[hash % PERSON_COLORS.length];
 }
+
+export const getMemberName = (member) => member?.name || member?.email || "Someone";

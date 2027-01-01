@@ -142,6 +142,7 @@ color-scheme: light;
   --mat-deep:  #0A3F37;
   --mat-ink:   #EAF3EE;
   --mat-line:  rgba(203, 232, 220, 0.24);
+  --mat-fine:  rgba(203, 232, 220, 0.09);
   --tray:      #14211E;
   --tray-ink:  #EAF1ED;
   --note:      #FFD84A;
@@ -233,6 +234,7 @@ color-scheme: light;
   --mat-deep:  #121618;
   --mat-ink:   #E6EDEA;
   --mat-line:  rgba(198, 209, 210, 0.17);
+  --mat-fine:  rgba(198, 209, 210, 0.065);
   --tray:      #0D1011;
   --tray-ink:  #EAF1ED;
 
@@ -434,71 +436,343 @@ body {
 .sheet-in { animation: sheet-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   TASK BOARD — react-day-picker overrides
+   TASKS — clipboards, notes, logbook and index cards on the mat
    ───────────────────────────────────────────────────────────────────────────── */
+.mat-floor {
+  background-color: var(--mat);
+  background-image:
+    linear-gradient(var(--mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px),
+    linear-gradient(var(--mat-fine) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-fine) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  color: var(--foreground);
+}
+.mat-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--mat-line);
+  border-radius: 5px;
+  background: var(--mat-deep);
+  color: var(--mat-ink);
+  font-size: 15px;
+  cursor: pointer;
+  transition: border-color 150ms;
+}
+.mat-button:hover { border-color: var(--mat-ink); }
+
+/* Kinds of items: the same dark tray as the canvas tools */
+.type-tabs { display: flex; gap: 2px; padding: 4px; }
+.type-tabs button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 5px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+.type-tabs button:hover { background: rgba(255, 255, 255, 0.1); }
+.type-tabs button[aria-selected="true"] { background: var(--note); color: var(--note-ink); font-weight: 600; }
+.type-count { font-family: var(--font-hand); font-size: 15px; font-weight: 500; }
+.tray-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 5px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.tray-button:hover { background: rgba(255, 255, 255, 0.12); }
+.tray-button:disabled { cursor: default; opacity: 0.45; }
+@media (max-width: 639px) {
+  .type-tabs { width: 100%; }
+  .type-tabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 52px;
+    flex-direction: column-reverse;
+    justify-content: center;
+    gap: 0;
+    padding: 0 2px;
+    font-size: 12.5px;
+  }
+}
+
+.clipboard {
+  position: relative;
+  min-width: 0;
+  padding: 26px 11px 11px;
+  border-radius: 9px;
+  background: linear-gradient(100deg, #9A6B45, #7F5433);
+  box-shadow: 0 16px 20px -6px rgba(0, 0, 0, 0.5);
+}
+.dark .clipboard { background: linear-gradient(100deg, #6B4A31, #543823); }
+.clipboard-sheet {
+  min-height: 300px;
+  padding: 30px 14px 20px;
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--surface-muted), 4px 4px 0 var(--border-strong), 0 1px 4px rgba(0, 0, 0, 0.4);
+  transition: background-color 150ms;
+}
+.clipboard-sheet.is-over { background: var(--primary-soft); }
+
+/* A paper note holding one item. Paper stays the same colour in the dark. */
+.task-note {
+  position: relative;
+  background: linear-gradient(178deg, #F2C52E, var(--note) 14px);
+  color: var(--note-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 9px 10px -7px rgba(0, 0, 0, 0.55);
+  rotate: var(--tilt, 0deg);
+  transition: rotate 240ms cubic-bezier(0.3, 1.5, 0.5, 1), translate 240ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.task-note.cursor-pointer:hover { rotate: 0deg; translate: 0 -2px; }
+.task-note.is-urgent { background: linear-gradient(178deg, #EF8068, #FF9A83 14px); }
+.task-note.is-question { background: linear-gradient(178deg, #7FB5DA, #9CCBEA 14px); }
+.task-note.is-plain { background: #FDFDFB; }
+.task-note.is-done { background: linear-gradient(178deg, #D9D3BC, #EEE9D6 14px); }
+.task-note.is-selected { outline: 3px solid var(--primary); outline-offset: 2px; }
+.task-note.is-lifted {
+  cursor: grabbing;
+  rotate: 2.5deg;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.2), 0 22px 22px -8px rgba(0, 0, 0, 0.5);
+}
+.task-note :focus-visible { outline: 2px solid #14211E; outline-offset: 2px; }
+.task-note textarea:focus-visible { outline: none; } /* the blank note itself shows where you write */
+@keyframes stamp {
+  from { opacity: 0; scale: 2.4; }
+  60% { opacity: 1; scale: 0.92; }
+}
+.done-stamp {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  padding: 0 8px;
+  border: 3px solid #B8311B;
+  color: #B8311B;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  rotate: -11deg;
+  animation: stamp 260ms ease-out;
+}
+/* Three narrow clipboards side by side on a tablet */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .done-stamp { top: 8px; right: 6px; padding: 0 5px; border-width: 2px; font-size: 14px; }
+}
+.note-button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 2px solid #14211E;
+  border-radius: 4px;
+  color: #14211E;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+.note-button:hover:not(:disabled) { background: #14211E; color: #FFFFFF; }
+.note-button:disabled { cursor: default; opacity: 0.5; }
+.note-button.is-quiet { border-color: transparent; }
+@media (pointer: coarse) { .note-button { min-height: 44px; } }
+
+/* Small fields written on a note: priority, date, person, subtasks */
+.card-chip {
+  display: inline-flex;
+  min-width: 32px;
+  min-height: 32px;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.card-chip > svg { width: 17px; height: 17px; flex: none; }
+.card-chip:hover:not(:disabled), .card-chip[data-popup-open] { background: rgba(20, 33, 30, 0.13); }
+.card-chip:disabled { cursor: inherit; }
+.card-chip.is-late { background: #14211E; color: #FFFFFF; }
+.card-tick { display: grid; min-height: 32px; flex: none; cursor: pointer; place-items: center; padding-right: 10px; }
+.card-tick:disabled { cursor: default; }
+.card-tick span { display: grid; width: 18px; height: 18px; place-items: center; border: 2px solid #14211E; border-radius: 3px; }
+.card-tick[aria-checked="true"] span { background: #14211E; color: #FFFFFF; }
+@media (pointer: coarse) { .card-chip { min-width: 40px; min-height: 44px; } .card-tick { min-height: 40px; } }
+[data-priority="Urgent"] { color: var(--danger); }
+.card-chip [data-priority] { color: inherit; }
+
+/* A dashed outline where the next note goes */
+.add-slot {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 3px;
+  color: var(--foreground-secondary);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms, border-color 150ms;
+}
+.add-slot:hover { border-color: var(--primary); background: var(--primary-soft); color: var(--foreground); }
+.on-mat .add-slot { justify-content: center; border-color: color-mix(in srgb, var(--mat-ink) 60%, transparent); color: var(--mat-ink); }
+@media (min-width: 640px) { .on-mat .add-slot { min-height: 176px; } }
+.on-mat .add-slot:hover { border-color: var(--mat-ink); background: var(--mat-deep); }
+
+/* Logbook: dates left of the red margin line, decisions right of it */
+.logbook {
+  --margin: 74px;
+  background-image: linear-gradient(90deg, transparent var(--margin), #E0705C var(--margin), #E0705C calc(var(--margin) + 1px), transparent calc(var(--margin) + 1px));
+}
+.logbook-row { display: grid; grid-template-columns: var(--margin) minmax(0, 1fr); column-gap: 10px; }
+@media (min-width: 640px) { .logbook { --margin: 118px; } .logbook-row { column-gap: 18px; } }
+.paper-row {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 9px 16px 9px 8px;
+  border-radius: 3px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.paper-row:hover { background: var(--surface-hover); }
+
+/* Index card: a red head rule, then blue lines under every row of text */
+.index-card {
+  --line: 26px;
+  display: flex;
+  width: 100%;
+  min-height: 176px;
+  flex-direction: column;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 10px 14px -8px rgba(0, 0, 0, 0.55);
+  text-align: left;
+  cursor: pointer;
+  transition: translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.index-card:hover { translate: 0 -3px; }
+.index-card-title {
+  width: 100%;
+  padding: 14px 18px 8px;
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.index-card::after {
+  content: "";
+  flex: 1;
+  background: repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), color-mix(in srgb, #4C8FC0 32%, transparent) calc(var(--line) - 1px) var(--line));
+}
+.index-card-title + .index-card-text, .index-card:not(:has(.index-card-text))::after { border-top: 2px solid #E0705C; }
+.index-card-text {
+  width: 100%;
+  padding: 0 18px;
+  background: repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), color-mix(in srgb, #4C8FC0 32%, transparent) calc(var(--line) - 1px) var(--line));
+  font-size: 15px;
+  line-height: var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* The sheet with all details of one item */
+.editable-text {
+  display: block;
+  width: 100%;
+  margin-left: -8px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  background: transparent;
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  transition: background-color 150ms;
+}
+.editable-text:hover:not(:read-only) { background: var(--surface-muted); }
+.editable-text:focus { background: var(--surface-muted); outline: 2px solid var(--primary); }
+.editable-text:read-only { outline: none; background: transparent; }
+.editable-text::placeholder { color: var(--foreground-muted); }
+.field-button {
+  display: flex;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border-radius: 3px;
+  background: var(--surface-muted);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.field-button:hover:not(:disabled) { background: var(--surface-hover); }
+.field-button:disabled { cursor: default; background: transparent; padding-left: 0; }
+.status-picker { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 2px; padding: 3px; border-radius: 3px; background: var(--surface-muted); }
+.status-picker button { min-height: 38px; white-space: nowrap; border-radius: 3px; font-size: 15px; cursor: pointer; transition: background-color 150ms, color 150ms; }
+.status-picker button:hover:not(:disabled) { background: var(--surface-hover); }
+.status-picker button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+.status-picker button:disabled { cursor: default; }
+@media (pointer: coarse) { .status-picker button { min-height: 44px; } }
+.paper-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.paper-button:hover { background: var(--surface-hover); }
+.paper-button.is-danger { border-color: transparent; color: var(--danger); }
+.paper-button.is-danger:hover { background: var(--danger-soft); }
+.tick-box { display: grid; width: 44px; height: 44px; flex: none; cursor: pointer; place-items: center; }
+.tick-box:disabled { cursor: default; }
+.tick-box span { display: grid; width: 22px; height: 22px; place-items: center; border: 2px solid var(--foreground); border-radius: 3px; transition: background-color 150ms; }
+.tick-box[aria-checked="true"] span { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+
 .task-date-picker .rdp-root {
   --rdp-accent-color: var(--primary);
   --rdp-accent-background-color: var(--primary-soft);
-  --rdp-background-color: var(--surface);
-  --rdp-selected-border: var(--primary);
-  color: var(--foreground);
-  font-size: 12px;
+  --rdp-day-width: 40px;
+  --rdp-day-height: 40px;
+  --rdp-day_button-width: 38px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-border-radius: 3px;
+  font-size: 15px;
 }
+.task-date-picker .rdp-caption_label { font-size: 16px; font-weight: 600; }
+.task-date-picker .rdp-day_button:hover:not([disabled]) { background: var(--surface-hover); }
+.task-date-picker .rdp-selected { font-size: inherit; }
+.task-date-picker .rdp-selected .rdp-day_button { background: var(--primary); color: var(--primary-foreground); }
 
-.task-date-picker .rdp-day_button {
-  color: var(--foreground);
-  border-radius: 6px;
-  width: 30px;
-  height: 30px;
-  font-size: 12px;
-}
-
-.task-date-picker .rdp-day_button:hover:not([disabled]) {
-  background-color: var(--primary-soft);
-}
-
-.task-date-picker .rdp-day[data-selected="true"] .rdp-day_button {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-}
-
-.task-date-picker .rdp-day[data-disabled="true"] .rdp-day_button {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.task-date-picker .rdp-nav_button {
-  color: var(--foreground-secondary);
-  border-radius: 6px;
-  width: 28px;
-  height: 28px;
-}
-
-.task-date-picker .rdp-nav_button:hover {
-  background-color: var(--surface-muted);
-  color: var(--foreground);
-}
-
-.task-date-picker .rdp-caption_label,
-.task-date-picker .rdp-head_cell {
-  color: var(--foreground-secondary);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.task-date-picker .rdp-table {
-  border-spacing: 2px;
+@media (prefers-reduced-motion: reduce) {
+  .task-note, .index-card { transition: none; }
+  .done-stamp { animation: none; }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    MOTION SYSTEM — premium micro-animations
    ───────────────────────────────────────────────────────────────────────────── */
-
-/* Smooth task row entry */
-@keyframes task-slide-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
 
 /* Replay animations */
 @keyframes replay-fade-in-scale {
