@@ -1,5 +1,5 @@
 import apiClient from "./api.service";
-import { normalizeChannel, normalizeMessage } from "@/lib/workspace-chat.utils";
+import { normalizeChannel, normalizeMessage, normalizeMessages } from "@/lib/workspace-chat.utils";
 
 const normalizeChannelsResponse = (response) => {
   const channels = response?.data?.channels || response?.data?.items || response?.data || [];
@@ -9,7 +9,7 @@ const normalizeChannelsResponse = (response) => {
 const normalizeMessagesResponse = (response) => {
   const messages = response?.data?.messages || response?.data?.items || response?.data || [];
   return {
-    messages: Array.isArray(messages) ? messages.map(normalizeMessage) : [],
+    messages: normalizeMessages(messages),
     nextCursor: response?.data?.nextCursor || response?.pagination?.nextCursor || null,
   };
 };

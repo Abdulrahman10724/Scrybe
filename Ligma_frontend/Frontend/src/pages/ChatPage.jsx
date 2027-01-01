@@ -1,222 +1,116 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { Hash, MessageSquarePlus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
-import ChatSidebar from "@/components/chat/ChatSidebar";
-import ChatHeader from "@/components/chat/ChatHeader";
-import MessageList from "@/components/chat/MessageList";
-import MessageComposer from "@/components/chat/MessageComposer";
-import CreateChannelDialog from "@/components/chat/CreateChannelDialog";
-import TypingIndicator from "@/components/chat/TypingIndicator";
-import {
-  ChatErrorState,
-  ChatSidebarSkeleton,
-  EmptyChatState,
-  MessageListSkeleton,
-} from "@/components/chat/ChatStates";
-import useWorkspaceRole from "@/hooks/useWorkspaceRole";
+
+import { ChannelList } from "@/components/chat/ChannelList";
+import { ChatHeader } from "@/components/chat/ChatHeader";
+import { ChatNotice, MessagesLoading } from "@/components/chat/ChatStates";
+import { Conversation } from "@/components/chat/Conversation";
+import { CreateChannelDialog } from "@/components/chat/CreateChannelDialog";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import useWorkspaceChat from "@/hooks/useWorkspaceChat";
-import { fetchWorkspaceMembers } from "@/redux/memberSlice";
+import useWorkspaceRole from "@/hooks/useWorkspaceRole";
 import { fetchCanvasNodes, selectAllCanvasNodes } from "@/redux/canvasSlice";
+import { fetchWorkspaceMembers } from "@/redux/memberSlice";
 
 export default function ChatPage() {
   const { id: workspaceId } = useParams();
-  const navigate = useNavigate();
   const dispatch = useDispatch();
   const { canEditWorkspace } = useWorkspaceRole();
-  const { user: currentUser } = useSelector((state) => state.auth);
+  const currentUser = useSelector((state) => state.auth.user);
   const members = useSelector((state) => state.members.list);
-  const nodes = useSelector(selectAllCanvasNodes);
+  const hasNodes = useSelector((state) => selectAllCanvasNodes(state).length > 0);
   // Kept by the workspace shell: presence is only broadcast when it changes.
   const { presenceUsers = [] } = useOutletContext() || {};
-  const [channelQuery, setChannelQuery] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isListOpen, setIsListOpen] = useState(false); // on small screens
 
-  const {
-    channels,
-    activeChannelId,
-    messagesByChannel,
-    unreadByChannel,
-    typingByChannel,
-    loadingChannels,
-    loadingMessages,
-    sending,
-    errorChannels,
-    errorMessages,
-    createChannel,
-    selectChannel,
-    refreshMessages,
-    sendMessage,
-    editMessage,
-    removeMessage,
-    emitTyping,
-  } = useWorkspaceChat(workspaceId);
+  const chat = useWorkspaceChat(workspaceId);
+  const { channels: storedChannels, unreadByChannel, activeChannelId, loadingChannels, errorChannels } = chat;
 
-  // Members once per workspace (this used to re-run whenever the node count
-  // changed, refetching members after the nodes arrived).
   useEffect(() => {
     if (workspaceId) dispatch(fetchWorkspaceMembers(workspaceId));
   }, [dispatch, workspaceId]);
 
-  // Node references for the composer: only if the canvas is not loaded.
-  const hasNodes = nodes.length > 0;
+  // Notes that can be linked: only if the canvas is not loaded already.
   useEffect(() => {
     if (!workspaceId || hasNodes) return undefined;
     const request = dispatch(fetchCanvasNodes(workspaceId));
     return () => request.abort();
   }, [dispatch, hasNodes, workspaceId]);
 
-  const decoratedChannels = useMemo(() => (
-    channels.map((channel) => ({
-      ...channel,
-      unreadCount: unreadByChannel[channel.id] || 0,
-    }))
-  ), [channels, unreadByChannel]);
+  const channels = useMemo(
+    () => storedChannels.map((channel) => ({ ...channel, unreadCount: unreadByChannel[channel.id] || 0 })),
+    [storedChannels, unreadByChannel],
+  );
+  const activeChannel = channels.find((channel) => channel.id === activeChannelId) || channels[0] || null;
+  const otherUnread = channels.reduce((sum, channel) => sum + (channel.id === activeChannel?.id ? 0 : channel.unreadCount), 0);
+  const onlineUsers = presenceUsers.map((user) => {
+    const member = members.find((entry) => entry.userId === user.userId);
+    return { ...user, role: member?.role || (member?.isOwner ? "Lead" : null) };
+  });
 
-  const activeChannel = decoratedChannels.find((channel) => channel.id === activeChannelId) || decoratedChannels[0] || null;
-  const messages = messagesByChannel[activeChannel?.id] || [];
-  const typingUsers = (typingByChannel[activeChannel?.id] || []).filter((user) => user.id !== currentUser?.id);
-
-  const sidebar = (
-    <ChatSidebar
-      channels={decoratedChannels}
+  const list = (
+    <ChannelList
+      channels={channels}
       activeChannelId={activeChannel?.id}
-      query={channelQuery}
-      onQueryChange={setChannelQuery}
-      onSelect={(channelId) => {
-        selectChannel(channelId);
-        setIsSidebarOpen(false);
-      }}
-      onCreate={() => setIsCreateOpen(true)}
       canCreate={canEditWorkspace}
+      onSelect={(channelId) => {
+        chat.selectChannel(channelId);
+        setIsListOpen(false);
+      }}
+      onCreate={() => {
+        setIsListOpen(false);
+        setIsCreateOpen(true);
+      }}
     />
   );
 
-  if (loadingChannels && !decoratedChannels.length) {
-    return (
-      <div className="flex h-full min-h-0 bg-[color:var(--bg-primary)]">
-        <div className="hidden w-[320px] border-r border-[color:var(--border)] lg:block"><ChatSidebarSkeleton /></div>
-        <div className="flex-1"><MessageListSkeleton /></div>
-      </div>
-    );
-  }
-
-  if (errorChannels && !decoratedChannels.length) {
-    return (
-      <ChatErrorState
-        title="Channels unavailable"
-        description={errorChannels}
-        onRetry={() => window.location.reload()}
-        onRefresh={() => window.location.reload()}
-      />
-    );
-  }
-
   return (
-    <div className="flex h-full min-h-0 bg-[color:var(--bg-primary)]">
-      <aside className="hidden w-[320px] shrink-0 border-r border-[color:var(--border)] lg:block">
-        {sidebar}
-      </aside>
+    <div className="mat-floor h-full">
+      <div className="mx-auto flex h-full max-w-[1280px] p-2 sm:p-4 lg:p-6">
+        <div className="hidden w-[280px] shrink-0 pt-4 lg:block">{channels.length > 0 && list}</div>
 
-      <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
-        <SheetContent side="left" className="w-[92vw] max-w-[320px] border-r border-[color:var(--border)] bg-[color:var(--bg-surface)] p-0">
-          {sidebar}
+        <section aria-label={activeChannel ? `#${activeChannel.name}` : "Chat"} className="paper-sheet chat-pad min-w-0 flex-1">
+          {activeChannel ? (
+            <>
+              <ChatHeader
+                channel={activeChannel}
+                membersCount={members.length}
+                onlineUsers={onlineUsers}
+                otherUnread={otherUnread}
+                onOpenChannels={() => setIsListOpen(true)}
+              />
+              <Conversation workspaceId={workspaceId} channel={activeChannel} chat={chat} currentUser={currentUser} canWrite={canEditWorkspace} />
+            </>
+          ) : errorChannels ? (
+            <ChatNotice title="The chat didn't load" action={{ label: "Try again", onClick: chat.refreshChannels }}>{errorChannels}</ChatNotice>
+          ) : loadingChannels ? (
+            <MessagesLoading />
+          ) : (
+            <ChatNotice
+              title="No channels yet"
+              action={canEditWorkspace ? { label: "Create the first channel", onClick: () => setIsCreateOpen(true) } : null}
+            >
+              A channel is one place to talk about one thing.
+            </ChatNotice>
+          )}
+        </section>
+      </div>
+
+      <Sheet open={isListOpen} onOpenChange={setIsListOpen}>
+        <SheetContent side="left" className="mat-floor w-[88vw] max-w-[340px] pb-4 pl-4 pt-4">
+          <SheetTitle className="text-[18px] font-semibold text-[color:var(--mat-ink)]">Channels</SheetTitle>
+          <div className="min-h-0 flex-1">{list}</div>
         </SheetContent>
       </Sheet>
-
-      <section className="flex min-w-0 flex-1 flex-col">
-        {activeChannel ? (
-          <>
-            <ChatHeader
-              channel={activeChannel}
-              membersCount={members.length}
-              onlineUsers={presenceUsers.map((user) => {
-                const member = members.find((entry) => entry.userId === user.userId);
-                return {
-                  ...user,
-                  role: member?.role || (member?.isOwner ? "Lead" : null),
-                };
-              })}
-              onOpenSidebar={() => setIsSidebarOpen(true)}
-            />
-
-            {errorMessages ? (
-              <ChatErrorState
-                title={`Unable to open #${activeChannel.name}`}
-                description={errorMessages}
-                onRetry={() => refreshMessages(activeChannel.id)}
-                onRefresh={() => window.location.reload()}
-              />
-            ) : loadingMessages && !messages.length ? (
-              <MessageListSkeleton />
-            ) : !messages.length ? (
-              <div className="flex min-h-0 flex-1 flex-col">
-                <EmptyChatState channelName={activeChannel.name} />
-                <TypingIndicator users={typingUsers} />
-              </div>
-            ) : (
-              <>
-                <MessageList
-                  messages={messages}
-                  currentUserId={currentUser?.id}
-                  canWrite={canEditWorkspace}
-                  onNodeClick={(nodeId) => navigate(`/workspace/${workspaceId}/canvas?node=${nodeId}`)}
-                  onEdit={async (message, content) => {
-                    await editMessage(message.channelId, message.id, { content });
-                  }}
-                  onDelete={async (message) => {
-                    if (!window.confirm("Delete this message?")) return;
-                    await removeMessage(message.channelId, message.id);
-                  }}
-                />
-                <TypingIndicator users={typingUsers} />
-              </>
-            )}
-
-            <MessageComposer
-              disabled={!canEditWorkspace}
-              sending={sending}
-              members={members}
-              nodes={nodes}
-              onSend={async (payload) => {
-                const result = await sendMessage(activeChannel.id, payload);
-                return result?.meta?.requestStatus === "fulfilled";
-              }}
-              onTyping={(isTyping) => emitTyping(activeChannel.id, isTyping)}
-            />
-          </>
-        ) : (
-          <div className="flex h-full items-center justify-center p-6">
-            <div className="max-w-lg rounded-[32px] border border-[color:var(--border)] bg-[color:var(--bg-surface)] px-8 py-10 text-center shadow-[0_30px_90px_-50px_rgba(15,23,42,0.58)]">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-[color:var(--accent)]/15 to-fuchsia-500/15 text-[color:var(--accent)]">
-                <Hash className="h-8 w-8" />
-              </div>
-              <h3 className="text-xl font-semibold text-[color:var(--text-primary)]">No channels yet</h3>
-              <p className="mt-3 text-sm leading-6 text-[color:var(--text-secondary)]">
-                Create a first channel to organize workspace discussions, surface decisions, and connect conversation back to the canvas.
-              </p>
-              {canEditWorkspace ? (
-                <Button onClick={() => setIsCreateOpen(true)} className="mt-6 rounded-2xl bg-gradient-to-r from-[color:var(--accent)] to-fuchsia-500 text-white">
-                  <MessageSquarePlus className="mr-2 h-4 w-4" /> Create first channel
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        )}
-      </section>
 
       <CreateChannelDialog
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
-        saving={loadingChannels}
         onSubmit={async (payload) => {
-          const result = await createChannel(payload);
-          if (result?.meta?.requestStatus === "fulfilled") {
-            setIsCreateOpen(false);
-          }
+          const result = await chat.createChannel(payload);
+          if (result.meta.requestStatus === "fulfilled") setIsCreateOpen(false);
         }}
       />
     </div>

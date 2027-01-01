@@ -55,8 +55,59 @@ export function normalizeMessage(message = {}) {
   };
 }
 
+// The server keeps deleted messages, without their text, in the list.
+export const normalizeMessages = (messages) =>
+  Array.isArray(messages) ? messages.filter((message) => !message.deleted).map(normalizeMessage) : [];
+
+export const MESSAGE_MAX_LENGTH = 4000; // same as the server
+const LABEL_MAX_LENGTH = 60;
+
+export function getNodeLabel(node) {
+  const text = node.data?.text || node.data?.label || node.name || node.type || "Note";
+  const label = String(text).replace(/[[\]|]/g, "").replace(/\s+/g, " ").trim();
+  return label.length > LABEL_MAX_LENGTH ? `${label.slice(0, LABEL_MAX_LENGTH).trim()}…` : label || "Note";
+}
+
 export function serializeNodeReference(node) {
-  return `[[node:${node.id}|${(node.data?.text || node.data?.label || node.name || node.type || "Node").replace(/\]/g, "") }]]`;
+  return `[[node:${node.id}|${getNodeLabel(node)}]]`;
+}
+
+// While someone is writing, a linked note reads "[Book the room]". `links` maps
+// those words back to the full reference that is sent.
+export function addDraftLink(links, label, reference) {
+  let shown = `[${label}]`;
+  for (let copy = 2; links[shown] && links[shown] !== reference; copy += 1) shown = `[${label} ${copy}]`;
+  return { shown, links: { ...links, [shown]: reference } };
+}
+
+export function contentToDraft(content = "") {
+  let links = {};
+  const text = content.replace(NODE_REFERENCE_PATTERN, (reference, _id, label) => {
+    const added = addDraftLink(links, label, reference);
+    links = added.links;
+    return added.shown;
+  });
+  return { text, links };
+}
+
+export const draftToContent = (text, links) =>
+  Object.entries(links).reduce((content, [shown, reference]) => content.replaceAll(shown, () => reference), text);
+
+// Splits text at "@name". Full member names win over the first word alone.
+export function splitMentions(text, names = []) {
+  const known = names.filter(Boolean).sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`(^|\\s)@(${[...known, "[\\p{L}\\p{M}\\p{N}_.-]+"].join("|")})`, "giu");
+  const parts = [];
+  let end = 0;
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index + match[1].length;
+    if (start > end) parts.push({ text: text.slice(end, start), mention: false });
+    end = match.index + match[0].length;
+    parts.push({ text: text.slice(start, end), mention: true });
+  }
+  if (end < text.length) parts.push({ text: text.slice(end), mention: false });
+  return parts;
 }
 
 export function splitMessageContent(content = "") {

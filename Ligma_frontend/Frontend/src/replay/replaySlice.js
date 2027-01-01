@@ -16,7 +16,7 @@
 // -1 = before the first event, total - 1 = last).
 // -----------------------------------------------------------------------------
 
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
 import { fetchReplayWindow } from "./replay.service";
 import { applyEvent, applyRange, createEmptyReplayState } from "./engine/ReplayEngine";
 
@@ -137,6 +137,12 @@ export const seekToEnd = () => (dispatch, getState) => {
   return dispatch(seekToIndex(getState().replay.total - 1));
 };
 
+// The History page starts at the latest state, not at an empty canvas.
+export const openReplayAtEnd = (workspaceId) => async (dispatch) => {
+  const opened = await dispatch(openReplay(workspaceId));
+  if (openReplay.fulfilled.match(opened)) await dispatch(seekToEnd());
+};
+
 // Play from the start again when already at the end.
 export const play = () => async (dispatch, getState) => {
   const replay = getState().replay;
@@ -148,6 +154,7 @@ export const play = () => async (dispatch, getState) => {
 // ── Slice ────────────────────────────────────────────────────────────────────
 
 const setWindow = (state, window) => {
+  state.error = null;
   state.total = window.total;
   state.windowStart = window.startIndex;
   state.events = window.events || [];
@@ -256,15 +263,13 @@ export const { pause, setSpeed, closeReplay } = replaySlice.actions;
 
 // ── Selectors ────────────────────────────────────────────────────────────────
 export const selectReplay = (state) => state.replay;
-export const selectReplayIsActive = (state) => state.replay.isOpen;
-export const selectReplayEvents = (state) => state.replay.events;
-export const selectReplayIndex = (state) => state.replay.index;
-export const selectReplayTotal = (state) => state.replay.total;
-export const selectReplayCurrentEvent = (state) => {
-  const { events, index, windowStart } = state.replay;
-  return events[index - windowStart] || null;
-};
-export const selectReplayNodes = (state) => Object.values(state.replay.virtualState.nodes);
-export const selectReplayTasks = (state) => Object.values(state.replay.virtualState.tasks);
+export const selectReplayNodes = createSelector(
+  (state) => state.replay.virtualState.nodes,
+  (nodes) => Object.values(nodes),
+);
+export const selectReplayTasks = createSelector(
+  (state) => state.replay.virtualState.tasks,
+  (tasks) => Object.values(tasks),
+);
 
 export default replaySlice.reducer;

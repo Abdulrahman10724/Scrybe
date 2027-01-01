@@ -105,6 +105,11 @@ export function useWorkspaceChat(workspaceId) {
     [dispatch, workspaceId]
   );
 
+  const refreshChannels = useCallback(
+    () => dispatch(fetchChatChannels(workspaceId)),
+    [dispatch, workspaceId]
+  );
+
   const refreshMessages = useCallback(
     (channelId) => dispatch(fetchChannelMessages({ workspaceId, channelId, params: { limit: 100 } })),
     [dispatch, workspaceId]
@@ -146,6 +151,7 @@ export function useWorkspaceChat(workspaceId) {
     ...chat,
     selectChannel,
     createChannel,
+    refreshChannels,
     refreshMessages,
     sendMessage,
     editMessage,

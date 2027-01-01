@@ -1,9 +1,12 @@
-import { useEffect } from "react";
+import { useId } from "react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
 import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -11,67 +14,59 @@ const schema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Channel name must be at least 2 characters")
-    .max(40, "Channel name is too long")
-    .regex(/^[\p{L}\p{M}\p{N}\-_ ]+$/u, "Use letters, numbers, spaces, hyphens, or underscores only"),
-  description: z.string().trim().max(140, "Description is too long").optional(),
+    .min(2, "Use at least 2 characters")
+    .max(40, "Use 40 characters or fewer")
+    .regex(/^[\p{L}\p{M}\p{N}\-_ ]+$/u, "Use letters, numbers, spaces, hyphens or underscores"),
+  description: z.string().trim().max(140, "Use 140 characters or fewer").optional(),
 });
 
-export default function CreateChannelDialog({ open, onOpenChange, onSubmit, saving }) {
-  const form = useForm({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      name: "",
-      description: "",
-    },
-  });
+function Field({ label, error, children }) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-[15px] font-medium">{label}</label>
+      {children({ id, "aria-invalid": Boolean(error), "aria-describedby": error ? `${id}-error` : undefined })}
+      {error && <p id={`${id}-error`} role="alert" className="text-[14px] text-[color:var(--danger)]">{error.message}</p>}
+    </div>
+  );
+}
 
-  useEffect(() => {
-    if (open) {
-      form.reset({ name: "", description: "" });
-    }
-  }, [form, open]);
+function ChannelForm({ onSubmit, onCancel }) {
+  const { register, handleSubmit, formState } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { name: "", description: "" },
+  });
+  const { errors, isSubmitting } = formState;
+
+  const submit = handleSubmit(({ name, description }) =>
+    onSubmit({ name: name.toLowerCase().replace(/\s+/g, "-"), description: description || "" }),
+  );
 
   return (
+    <form onSubmit={submit} noValidate className="grid gap-4">
+      <Field label="Name" error={errors.name}>
+        {(field) => <Input {...field} {...register("name")} autoFocus autoComplete="off" placeholder="launch-week" className="h-11 text-[16px]" />}
+      </Field>
+      <Field label="What is it about? (optional)" error={errors.description}>
+        {(field) => <Textarea {...field} {...register("description")} className="min-h-20 text-[16px]" />}
+      </Field>
+      <DialogFooter>
+        <Button type="button" variant="outline" size="lg" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? "Creating" : "Create channel"}</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export function CreateChannelDialog({ open, onOpenChange, onSubmit }) {
+  return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-3xl border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-0 shadow-2xl">
-        <DialogHeader className="border-b border-[color:var(--border)] px-6 py-5">
-          <DialogTitle>Create workspace channel</DialogTitle>
-          <DialogDescription>
-            Spin up a focused discussion space for a stream of work, handoff, or decision trail.
-          </DialogDescription>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>New channel</DialogTitle>
+          <DialogDescription>Everyone in this workspace can read it.</DialogDescription>
         </DialogHeader>
-
-        <form
-          className="space-y-5 px-6 py-5"
-          onSubmit={form.handleSubmit(async (values) => {
-            await onSubmit({
-              name: values.name.trim().toLowerCase().replace(/\s+/g, "-"),
-              description: values.description?.trim() || "",
-            });
-          })}
-        >
-          <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--text-secondary)]">Channel name</label>
-            <Input {...form.register("name")} placeholder="engineering-sync" className="h-11 rounded-2xl" />
-            {form.formState.errors.name ? <p className="text-xs text-[color:var(--danger)]">{form.formState.errors.name.message}</p> : null}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--text-secondary)]">Description</label>
-            <Textarea {...form.register("description")} placeholder="Optional channel context" className="min-h-24 rounded-2xl" />
-            {form.formState.errors.description ? <p className="text-xs text-[color:var(--danger)]">{form.formState.errors.description.message}</p> : null}
-          </div>
-
-          <DialogFooter className="border-t border-[color:var(--border)] px-0 pt-5">
-            <Button type="button" variant="outline" className="rounded-2xl" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={saving} className="rounded-2xl bg-[color:var(--primary)] hover:bg-[color:var(--primary-hover)] text-[color:var(--primary-foreground)] transition-colors">
-              {saving ? "Creating..." : "Create channel"}
-            </Button>
-          </DialogFooter>
-        </form>
+        <ChannelForm onSubmit={onSubmit} onCancel={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );

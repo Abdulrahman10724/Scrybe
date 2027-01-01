@@ -1,26 +1,16 @@
-// ReplayCanvas.jsx
-// -----------------------------------------------------------------------------
-// Phase 13 — Time Travel Replay
-//
-// Read-only canvas renderer for the replay virtual state. Reuses the existing
-// Konva node components (StickyNode, TextNode, ShapeNode, ArrowNode) so the
-// visual output is 1:1 identical to the live canvas — but zero interaction is
-// wired: no drag, no click, no context menu, no keyboard shortcuts.
-// -----------------------------------------------------------------------------
-
 import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
-import { Layer, Stage } from "react-konva";
+import { Layer, Rect, Stage } from "react-konva";
 
+import ArrowNode from "@/components/canvas/nodes/ArrowNode";
+import ShapeNode from "@/components/canvas/nodes/ShapeNode";
+import StickyNode from "@/components/canvas/nodes/StickyNode";
+import TextNode from "@/components/canvas/nodes/TextNode";
+import MatLayer from "@/components/canvas/stage/MatLayer";
+import { fitView, getInset, getNodeBox, isInView } from "@/lib/history/view";
 import { selectReplayNodes } from "../replaySlice";
-import StickyNode from "../../components/canvas/nodes/StickyNode";
-import TextNode from "../../components/canvas/nodes/TextNode";
-import ShapeNode from "../../components/canvas/nodes/ShapeNode";
-import ArrowNode from "../../components/canvas/nodes/ArrowNode";
-import MatLayer from "../../components/canvas/stage/MatLayer";
 
-// Frozen "no-op" callbacks — the node components require these props but the
-// replay canvas is strictly read-only. Every callback is a silent stub.
+// The live canvas' own note components, with every way to change them off.
 const noop = () => {};
 const READ_ONLY_HANDLERS = Object.freeze({
   onDragEnd: noop,
@@ -34,7 +24,6 @@ const READ_ONLY_HANDLERS = Object.freeze({
   onEndpointDragMove: noop,
   onEndpointDragEnd: noop,
 });
-
 const READ_ONLY_PERMISSIONS = Object.freeze({
   canView: true,
   canEdit: false,
@@ -44,133 +33,83 @@ const READ_ONLY_PERMISSIONS = Object.freeze({
   canLock: false,
   isLocked: false,
 });
+const NODE_COMPONENTS = {
+  sticky: StickyNode,
+  text: TextNode,
+  rectangle: ShapeNode,
+  circle: ShapeNode,
+  diamond: ShapeNode,
+  triangle: ShapeNode,
+  arrow: ArrowNode,
+  line: ArrowNode,
+};
 
-function renderReplayNode(node) {
-  // Every node type flows through its live component but with locked-down
-  // permissions and no-op callbacks. This guarantees pixel-parity with the
-  // real canvas while denying interaction.
-  const lockedPermissions = {
-    ...READ_ONLY_PERMISSIONS,
-    isLocked: Boolean(node.locked),
-  };
-
-  const commonProps = {
-    key: node.id,
-    node,
-    isSelected: false,
-    permissions: lockedPermissions,
-    ...READ_ONLY_HANDLERS,
-  };
-
-  switch (node.type) {
-    case "sticky":
-      return <StickyNode {...commonProps} />;
-    case "text":
-      return <TextNode {...commonProps} />;
-    case "rectangle":
-    case "circle":
-    case "diamond":
-    case "triangle":
-      return <ShapeNode {...commonProps} />;
-    case "arrow":
-    case "line":
-      return <ArrowNode {...commonProps} canEdit={false} />;
-    default:
-      return null;
-  }
+function ReplayNode({ node }) {
+  const Node = NODE_COMPONENTS[node.type];
+  if (!Node) return null;
+  return (
+    <Node
+      node={node}
+      isSelected={false}
+      canEdit={false}
+      permissions={{ ...READ_ONLY_PERMISSIONS, isLocked: Boolean(node.locked) }}
+      {...READ_ONLY_HANDLERS}
+    />
+  );
 }
 
-export default function ReplayCanvas() {
+// Shows which note the current event is about.
+function ChangedMark({ node, scale }) {
+  const box = getNodeBox(node);
+  const gap = 9 / scale;
+  return (
+    <Rect
+      x={box.left - gap}
+      y={box.top - gap}
+      width={box.right - box.left + gap * 2}
+      height={box.bottom - box.top + gap * 2}
+      stroke="#FFD84A"
+      strokeWidth={2.5 / scale}
+      dash={[9 / scale, 6 / scale]}
+      cornerRadius={4 / scale}
+    />
+  );
+}
+
+// The canvas as it was after the replay's current event.
+export default function ReplayCanvas({ changedNodeId }) {
   const nodes = useSelector(selectReplayNodes);
-
   const containerRef = useRef(null);
-  const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
-  const [viewport, setViewport] = useState({ x: 0, y: 0, scale: 1 });
+  const [size, setSize] = useState(null);
+  const [view, setView] = useState(null);
 
-  // ── Fit stage to container ────────────────────────────────────────────────
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => {
-      setDimensions({ width: el.clientWidth, height: el.clientHeight });
-    });
-    ro.observe(el);
-    setDimensions({ width: el.clientWidth, height: el.clientHeight });
-    return () => ro.disconnect();
+    const element = containerRef.current;
+    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }));
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
 
-  // ── Auto-fit: center the content on first render / node-set change ────────
-  useEffect(() => {
-    if (nodes.length === 0) {
-      setViewport({ x: dimensions.width / 2, y: dimensions.height / 2, scale: 1 });
-      return;
-    }
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const n of nodes) {
-      const w = n.data?.width || n.data?.radius * 2 || 160;
-      const h = n.data?.height || n.data?.radius * 2 || 120;
-      minX = Math.min(minX, n.x);
-      minY = Math.min(minY, n.y);
-      maxX = Math.max(maxX, n.x + w);
-      maxY = Math.max(maxY, n.y + h);
-    }
-    const contentW = Math.max(1, maxX - minX);
-    const contentH = Math.max(1, maxY - minY);
-    const scale = Math.min(
-      1,
-      (dimensions.width * 0.85) / contentW,
-      (dimensions.height * 0.85) / contentH
-    );
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    setViewport({
-      x: dimensions.width / 2 - cx * scale,
-      y: dimensions.height / 2 - cy * scale,
-      scale,
-    });
-    // We deliberately depend on node count only — recomputing on every
-    // sub-property tick would fight against the animated transitions.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes.length, dimensions.width, dimensions.height]);
+  // The view stays still while notes come and go, and moves only when one
+  // would be out of sight.
+  const fitted = view?.size === size ? view : null;
+  if (size && (!fitted || !isInView(nodes, fitted, size, getInset(size)))) {
+    const next = fitView(nodes, size, getInset(size));
+    if (!fitted || next.x !== fitted.x || next.y !== fitted.y || next.scale !== fitted.scale) setView({ ...next, size });
+  }
+
+  const changedNode = nodes.find((node) => node.id === changedNodeId);
 
   return (
-    <div
-      ref={containerRef}
-      className="relative w-full h-full bg-[color:var(--mat)] select-none replay-canvas-root"
-      // Belt & suspenders: block all pointer interactions so nothing can leak
-      // through to the underlying Konva stage. Any click also gets swallowed.
-      style={{ cursor: "not-allowed" }}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <Stage
-        width={dimensions.width}
-        height={dimensions.height}
-        x={viewport.x}
-        y={viewport.y}
-        scaleX={viewport.scale}
-        scaleY={viewport.scale}
-        listening={false}
-      >
-        <MatLayer viewport={viewport} dimensions={dimensions} />
-        <Layer listening={false}>{nodes.map(renderReplayNode)}</Layer>
-      </Stage>
-
-      {nodes.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-8">
-          <div className="w-16 h-16 rounded-2xl bg-[color:var(--bg-surface)]/60 border border-[color:var(--border)] backdrop-blur flex items-center justify-center shadow-xs">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-[color:var(--text-secondary)]">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M9 9h6M9 13h6M9 17h4" />
-            </svg>
-          </div>
-          <p className="text-base font-semibold text-[color:var(--mat-ink)]">Empty canvas</p>
-          <p className="text-sm text-[color:var(--mat-ink)] max-w-xs">
-            You are before the first event. Press <span className="font-semibold">Play</span> or drag the timeline to begin the reconstruction.
-          </p>
-        </div>
+    <div ref={containerRef} className="absolute inset-0 select-none bg-[color:var(--mat)]">
+      {size && view && (
+        <Stage width={size.width} height={size.height} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale} listening={false}>
+          <MatLayer viewport={view} dimensions={size} />
+          <Layer listening={false}>
+            {nodes.map((node) => <ReplayNode key={node.id} node={node} />)}
+            {changedNode && <ChangedMark node={changedNode} scale={view.scale} />}
+          </Layer>
+        </Stage>
       )}
     </div>
   );

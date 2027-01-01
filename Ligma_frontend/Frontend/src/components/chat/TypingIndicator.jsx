@@ -1,22 +1,20 @@
-export default function TypingIndicator({ users = [] }) {
-  if (!users.length) return null;
+function getLabel(names) {
+  if (names.length === 1) return `${names[0]} is writing`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} are writing`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more are writing`;
+}
 
-  const names = users.map((user) => user.name).filter(Boolean);
-  const label =
-    names.length === 1
-      ? `${names[0]} is typing...`
-      : names.length === 2
-        ? `${names[0]} and ${names[1]} are typing...`
-        : `${names[0]}, ${names[1]}, and ${names.length - 2} others are typing...`;
-
+// Always takes up its line, so the messages don't jump when someone starts.
+export function TypingIndicator({ users }) {
+  const names = users.map((user) => user.name || "Someone");
   return (
-    <div className="flex items-center gap-3 px-6 py-3 text-sm text-[color:var(--text-secondary)]">
-      <div className="flex items-center gap-1.5">
-        <span className="h-2 w-2 animate-bounce rounded-full bg-[color:var(--accent)] [animation-delay:-0.25s]" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-[color:var(--accent)] [animation-delay:-0.15s]" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-[color:var(--accent)]" />
-      </div>
-      <span>{label}</span>
-    </div>
+    <p role="status" className="h-7 truncate px-4 text-[14px] text-[color:var(--foreground-muted)] sm:px-6">
+      {names.length > 0 && (
+        <>
+          {getLabel(names)}
+          <span aria-hidden="true" className="writing-dots"><i>.</i><i>.</i><i>.</i></span>
+        </>
+      )}
+    </p>
   );
 }

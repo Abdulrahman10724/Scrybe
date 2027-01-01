@@ -1,184 +1,237 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AtSign, Link2, SendHorizonal } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { serializeNodeReference } from "@/lib/workspace-chat.utils";
-import { getInitials } from "@/lib/presence-zone.utils";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { AtSign, SendHorizontal, StickyNote } from "lucide-react";
 
-function SuggestionList({ title, items, onSelect, emptyLabel }) {
-  return (
-    <div className="rounded-[24px] border border-[color:var(--border)] bg-[color:var(--bg-surface)] p-2 shadow-2xl">
-      <p className="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[color:var(--text-secondary)]">{title}</p>
-      <ScrollArea className="max-h-56">
-        <div className="space-y-1">
-          {items.length ? items.map((item) => (
-            <button
-              key={item.id || item.userId}
-              type="button"
-              onClick={() => onSelect(item)}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-[color:var(--bg-primary)]"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[color:var(--primary)] text-xs font-semibold text-[color:var(--primary-foreground)] shadow-sm">
-                {getInitials(item.name || item.email || item.data?.text || item.type || "?")}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[color:var(--text-primary)]">{item.name || item.data?.text || item.data?.label || item.type || item.email}</p>
-                <p className="truncate text-xs text-[color:var(--text-secondary)]">{item.email || item.description || item.type || "Reference"}</p>
-              </div>
-            </button>
-          )) : (
-            <p className="px-3 py-6 text-center text-sm text-[color:var(--text-secondary)]">{emptyLabel}</p>
-          )}
-        </div>
-      </ScrollArea>
-    </div>
-  );
-}
+import { MemberAvatar } from "@/components/tasks/MemberAvatar";
+import { getPaperFill } from "@/lib/canvas/note-paper";
+import { getMemberName } from "@/lib/person-color";
+import {
+  addDraftLink, draftToContent, getNodeLabel, MESSAGE_MAX_LENGTH, serializeNodeReference,
+} from "@/lib/workspace-chat.utils";
+import { SuggestionList } from "./SuggestionList";
 
-export default function MessageComposer({
-  disabled,
-  sending = false,
-  members = [],
-  nodes = [],
-  onSend,
-  onTyping,
-}) {
-  const textareaRef = useRef(null);
-  const typingTimeoutRef = useRef(null);
-  const [value, setValue] = useState("");
-  const [mentionQuery, setMentionQuery] = useState("");
-  const [showMentions, setShowMentions] = useState(false);
-  const [showNodes, setShowNodes] = useState(false);
-  const [nodeQuery, setNodeQuery] = useState("");
+const MENTION_AT_CURSOR = /(^|\s)@([\p{L}\p{M}\p{N}_.-]*)$/u;
+const STOPPED_TYPING_MS = 1200;
+const MAX_SUGGESTIONS = 30;
 
-  const mentionResults = useMemo(() => {
-    const query = mentionQuery.trim().toLowerCase();
-    return members
-      .filter((member) => query ? `${member.name} ${member.email}`.toLowerCase().includes(query) : true)
-      .slice(0, 8);
-  }, [members, mentionQuery]);
+const toMemberItem = (member) => ({
+  id: member.userId || member.id,
+  label: getMemberName(member),
+  hint: member.name ? member.email : "",
+  icon: <MemberAvatar member={member} />,
+  member,
+});
+const toNodeItem = (node) => ({
+  id: node.id,
+  label: getNodeLabel(node),
+  hint: node.type === "sticky" ? "" : node.type,
+  icon: (
+    <span
+      aria-hidden="true"
+      className="h-6 w-7 shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.35)]"
+      style={{ backgroundColor: node.type === "sticky" ? getPaperFill(node.data?.fill) : "#FDFDFB" }}
+    />
+  ),
+  node,
+});
 
-  const nodeResults = useMemo(() => {
-    const query = nodeQuery.trim().toLowerCase();
-    return nodes
-      .filter((node) => {
-        const label = node.data?.text || node.data?.label || node.type || "node";
-        return query ? label.toLowerCase().includes(query) : true;
-      })
-      .slice(0, 8);
-  }, [nodeQuery, nodes]);
+export function MessageComposer({ channelName, sending, members, nodes, onSend, onTyping }) {
+  const listId = useId();
+  const inputRef = useRef(null);
+  const nextCursorRef = useRef(null);
+  const typingTimerRef = useRef(null);
+  const [draft, setDraft] = useState({ text: "", links: {} });
+  const [picker, setPicker] = useState(null); // "people" | "notes"
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [failed, setFailed] = useState(false);
 
+  const items = useMemo(() => {
+    const words = query.trim().toLowerCase();
+    if (picker === "people") {
+      return members.filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(words)).slice(0, MAX_SUGGESTIONS).map(toMemberItem);
+    }
+    if (picker === "notes") {
+      return nodes.filter((node) => `${getNodeLabel(node)} ${node.type}`.toLowerCase().includes(words)).slice(0, MAX_SUGGESTIONS).map(toNodeItem);
+    }
+    return [];
+  }, [members, nodes, picker, query]);
+
+  // Puts the cursor behind what was just inserted.
   useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    textarea.style.height = "0px";
-    textarea.style.height = `${Math.min(textarea.scrollHeight, 220)}px`;
-  }, [value]);
+    if (nextCursorRef.current === null) return;
+    inputRef.current.focus();
+    inputRef.current.setSelectionRange(nextCursorRef.current, nextCursorRef.current);
+    nextCursorRef.current = null;
+  }, [draft]);
 
-  const emitTypingState = (isTyping) => {
-    onTyping?.(isTyping);
-    if (typingTimeoutRef.current) {
-      clearTimeout(typingTimeoutRef.current);
-      typingTimeoutRef.current = null;
+  useEffect(() => () => clearTimeout(typingTimerRef.current), []);
+
+  const announceTyping = (isTyping) => {
+    clearTimeout(typingTimerRef.current);
+    onTyping(isTyping);
+    if (isTyping) typingTimerRef.current = setTimeout(() => onTyping(false), STOPPED_TYPING_MS);
+  };
+
+  const openPicker = (next, words = "") => {
+    setPicker(next);
+    setQuery(words);
+    setActiveIndex(0);
+  };
+  const closePicker = () => setPicker(null);
+
+  const handleChange = (event) => {
+    const { value, selectionStart } = event.target;
+    setDraft((current) => ({ ...current, text: value }));
+    setFailed(false);
+    announceTyping(value.trim().length > 0);
+    const mention = value.slice(0, selectionStart).match(MENTION_AT_CURSOR);
+    if (mention) openPicker("people", mention[2]);
+    else closePicker();
+  };
+
+  const insert = (words, { replace = null, links = draft.links } = {}) => {
+    const cursor = inputRef.current.selectionStart;
+    let before = draft.text.slice(0, cursor);
+    if (replace) before = before.replace(replace, "$1");
+    if (before && !/\s$/.test(before)) before += " ";
+    const start = `${before}${words} `;
+    nextCursorRef.current = start.length;
+    setDraft({ text: start + draft.text.slice(cursor).replace(/^ /, ""), links });
+    closePicker();
+  };
+
+  const pick = (item) => {
+    if (item.member) return insert(`@${item.label}`, { replace: MENTION_AT_CURSOR });
+    const { shown, links } = addDraftLink(draft.links, item.label, serializeNodeReference(item.node));
+    return insert(shown, { links });
+  };
+
+  const send = async () => {
+    const content = draftToContent(draft.text, draft.links).trim();
+    if (!content || sending) return;
+    closePicker();
+    const sentDraft = draft;
+    const sent = await onSend(content);
+    // A refused message keeps its text, so nothing has to be typed again.
+    setFailed(!sent);
+    if (!sent) return;
+    setDraft((current) => (current === sentDraft ? { text: "", links: {} } : current));
+    announceTyping(false);
+    inputRef.current?.focus();
+  };
+
+  const handleKeyDown = (event) => {
+    if (picker && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePicker();
+      inputRef.current.focus();
+      return;
     }
-
-    if (isTyping) {
-      typingTimeoutRef.current = setTimeout(() => {
-        onTyping?.(false);
-      }, 1200);
+    if (picker && items.length > 0) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step) {
+        event.preventDefault();
+        setActiveIndex((current) => (current + step + items.length) % items.length);
+        return;
+      }
+      if ((event.key === "Enter" && !event.nativeEvent.isComposing) || (event.key === "Tab" && !event.shiftKey)) {
+        event.preventDefault();
+        pick(items[activeIndex]);
+        return;
+      }
     }
+    if (event.key !== "Enter" || event.shiftKey || event.target !== inputRef.current) return;
+    event.preventDefault();
+    if (!event.nativeEvent.isComposing && !event.repeat) send();
   };
 
-  const handleChange = (nextValue) => {
-    setValue(nextValue);
-    emitTypingState(nextValue.trim().length > 0);
-
-    const mentionMatch = nextValue.slice(0, textareaRef.current?.selectionStart || nextValue.length).match(/@([\w.-]*)$/);
-    setShowMentions(Boolean(mentionMatch));
-    setMentionQuery(mentionMatch?.[1] || "");
-  };
-
-  const insertMention = (member) => {
-    const cursor = textareaRef.current?.selectionStart ?? value.length;
-    const before = value.slice(0, cursor).replace(/@([\w.-]*)$/, `@${member.name} `);
-    const after = value.slice(cursor);
-    const next = `${before}${after}`;
-    setValue(next);
-    setShowMentions(false);
-    setMentionQuery("");
-    textareaRef.current?.focus();
-  };
-
-  const insertNodeReference = (node) => {
-    const token = `${serializeNodeReference(node)} `;
-    const cursor = textareaRef.current?.selectionStart ?? value.length;
-    const next = `${value.slice(0, cursor)}${token}${value.slice(cursor)}`;
-    setValue(next);
-    setShowNodes(false);
-    setNodeQuery("");
-    textareaRef.current?.focus();
-  };
-
-  const sendMessage = async () => {
-    const content = value.trim();
-    if (!content || disabled || sending) return;
-    const sent = await onSend({ content });
-    // Keep the text when sending failed, so nothing has to be typed again.
-    if (sent === false) return;
-    setValue((current) => (current.trim() === content ? "" : current));
-    emitTypingState(false);
-    setShowMentions(false);
-    setShowNodes(false);
+  const combobox = {
+    role: "combobox",
+    "aria-expanded": picker !== null,
+    "aria-controls": picker ? listId : undefined,
+    "aria-activedescendant": picker && items.length ? `${listId}-${activeIndex}` : undefined,
   };
 
   return (
-    <div className="border-t border-[color:var(--border)] bg-[color:var(--bg-surface)] px-4 py-4 sm:px-6">
-      <div className="relative mx-auto max-w-5xl">
-        {showMentions ? (
-          <div className="absolute bottom-full left-0 mb-3 w-full max-w-sm">
-            <SuggestionList title="Mention collaborators" items={mentionResults} onSelect={insertMention} emptyLabel="No members found" />
-          </div>
-        ) : null}
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+      onKeyDown={handleKeyDown}
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && closePicker()}
+      className="composer"
+    >
+      {picker && (
+        <SuggestionList
+          id={listId}
+          label={picker === "people" ? "People" : "Notes on the canvas"}
+          items={items}
+          activeIndex={activeIndex}
+          emptyText={picker === "people" ? "Nobody with that name." : "No note with those words."}
+          onPick={pick}
+          onHover={setActiveIndex}
+        >
+          {picker === "notes" && (
+            <input
+              autoFocus
+              {...combobox}
+              aria-label="Find a note"
+              placeholder="Find a note"
+              value={query}
+              onChange={(event) => openPicker("notes", event.target.value)}
+              className="mb-1.5 min-h-11 w-full border-b border-[color:var(--border-strong)] bg-transparent px-2.5 text-[15px] outline-none placeholder:text-[color:var(--foreground-muted)]"
+            />
+          )}
+        </SuggestionList>
+      )}
 
-        {showNodes ? (
-          <div className="absolute bottom-full right-0 mb-3 w-full max-w-sm">
-            <SuggestionList title="Reference canvas nodes" items={nodeResults} onSelect={insertNodeReference} emptyLabel="No nodes found" />
-          </div>
-        ) : null}
-
-        <div className="rounded-[28px] border border-[color:var(--border)] bg-[color:var(--bg-primary)] p-3 shadow-[0_24px_64px_-42px_rgba(15,23,42,0.58)]">
-          <Textarea
-            ref={textareaRef}
-            value={value}
-            disabled={disabled}
-            onChange={(event) => handleChange(event.target.value)}
-            onKeyDown={async (event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                await sendMessage();
-              }
-            }}
-            placeholder={disabled ? "Viewers can read but cannot send messages" : "Message channel… Use @ to mention teammates or link a canvas node."}
-            className="min-h-16 max-h-56 resize-none border-0 bg-transparent px-2 py-2 shadow-none focus-visible:ring-0"
-          />
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setShowMentions((current) => !current)} disabled={disabled}>
-                <AtSign className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Mentions</span>
-              </Button>
-              <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setShowNodes((current) => !current)} disabled={disabled}>
-                <Link2 className="mr-2 h-4 w-4" /><span className="hidden sm:inline">Node reference</span> 
-              </Button>
-            </div>
-
-            <Button type="button" onClick={sendMessage} disabled={disabled || sending || !value.trim()} className="rounded-2xl bg-[color:var(--primary)] hover:bg-[color:var(--primary-hover)] px-5 text-[color:var(--primary-foreground)] shadow-lg transition-colors">
-              <SendHorizonal className="mr-2 h-4 w-4" /><span className="hidden sm:inline">Send</span>
-            </Button>
-          </div>
-        </div>
+      {failed && (
+        <p role="alert" className="pb-1 text-[14px] text-[color:var(--danger)]">Not sent. Your text is still here, try again.</p>
+      )}
+      <textarea
+        ref={inputRef}
+        {...(picker === "notes" ? {} : combobox)}
+        aria-label={`Message #${channelName}`}
+        rows={1}
+        maxLength={MESSAGE_MAX_LENGTH}
+        value={draft.text}
+        placeholder={`Write to #${channelName}`}
+        onChange={handleChange}
+        className="composer-input"
+      />
+      <div className="flex items-center gap-1 pt-2">
+        <button
+          type="button"
+          aria-label="Mention someone"
+          title="Mention someone"
+          aria-pressed={picker === "people"}
+          onClick={() => {
+            openPicker(picker === "people" ? null : "people");
+            inputRef.current.focus();
+          }}
+          className="composer-tool"
+        >
+          <AtSign aria-hidden="true" />
+          <span>Mention</span>
+        </button>
+        <button
+          type="button"
+          aria-label="Link a note"
+          title="Link a note"
+          aria-pressed={picker === "notes"}
+          onClick={() => openPicker(picker === "notes" ? null : "notes")}
+          className="composer-tool"
+        >
+          <StickyNote aria-hidden="true" />
+          <span>Link a note</span>
+        </button>
+        <button type="submit" disabled={sending || !draft.text.trim()} className="ink-button ml-auto">
+          {sending ? "Sending" : "Send"}
+          <SendHorizontal aria-hidden="true" className="h-4 w-4" />
+        </button>
       </div>
-    </div>
+    </form>
   );
 }

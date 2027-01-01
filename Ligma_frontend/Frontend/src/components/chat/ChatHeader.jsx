@@ -1,49 +1,37 @@
-import { Hash, Info, Menu } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronDown } from "lucide-react";
+
 import PresenceAvatarStack from "@/components/presence/PresenceAvatarStack";
 
-export default function ChatHeader({ channel, membersCount, onlineUsers, onOpenSidebar }) {
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+export function ChatHeader({ channel, membersCount, onlineUsers, otherUnread, onOpenChannels }) {
   return (
-    <header className="border-b border-[color:var(--border)] bg-[color:var(--bg-surface)]/92 px-4 py-4 backdrop-blur-xl sm:px-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            className="h-10 w-10 rounded-2xl lg:hidden"
-            onClick={onOpenSidebar}
-            aria-label="Open channel list"
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
-
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[color:var(--accent)]/20 bg-[color:var(--accent)]/10 text-[color:var(--accent)] shadow-sm">
-            <Hash className="h-5 w-5" />
+    <header className="flex items-center justify-between gap-4 border-b-2 border-[color:var(--foreground)] px-4 pb-3 pt-4 sm:px-6">
+      <div className="min-w-0">
+        <h1 className="hidden truncate text-[22px] font-semibold leading-tight lg:block">#{channel.name}</h1>
+        <button
+          type="button"
+          onClick={onOpenChannels}
+          aria-haspopup="dialog"
+          className="-ml-2 flex min-h-11 max-w-[calc(100%+0.5rem)] cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[20px] font-semibold hover:bg-[color:var(--surface-hover)] lg:hidden"
+        >
+          <span className="truncate">#{channel.name}</span>
+          <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0" />
+          <span className="sr-only">Change channel</span>
+          {otherUnread > 0 && <span className="unread-count ml-1">{otherUnread > 99 ? "99+" : otherUnread}</span>}
+        </button>
+        {channel.description && <p className="truncate text-[15px] text-[color:var(--foreground-muted)]">{channel.description}</p>}
+      </div>
+      <div className="flex shrink-0 items-center gap-3 text-[14px] text-[color:var(--foreground-secondary)]">
+        <p className="text-right leading-snug">
+          <span className="block">{plural(membersCount, "member")}</span>
+          <span className="block">{onlineUsers.length} here now</span>
+        </p>
+        {onlineUsers.length > 0 && (
+          <div className="hidden sm:block">
+            <PresenceAvatarStack users={onlineUsers} size="sm" />
           </div>
-
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-lg font-semibold tracking-tight text-[color:var(--text-primary)]">#{channel?.name || "channel"}</h1>
-              <span className="hidden rounded-full border border-[color:var(--border)] bg-[color:var(--bg-primary)] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[color:var(--text-secondary)] sm:inline-flex">
-                {membersCount} members
-              </span>
-            </div>
-            <p className="truncate text-sm text-[color:var(--text-secondary)]">
-              {channel?.description || "Collaborate in real time, share updates, and link discussions to canvas work."}
-            </p>
-          </div>
-        </div>
-
-        <div className="hidden items-center gap-4 xl:flex">
-          <PresenceAvatarStack users={onlineUsers} size="sm" emptyLabel="Nobody online" />
-          <div className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-primary)] px-3 py-2 text-xs text-[color:var(--text-secondary)] shadow-sm">
-            <div className="flex items-center gap-1.5 font-semibold text-[color:var(--text-primary)]">
-              <Info className="h-3.5 w-3.5 text-[color:var(--accent)]" />
-              {onlineUsers.length} online
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </header>
   );

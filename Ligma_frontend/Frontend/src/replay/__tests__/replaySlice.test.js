@@ -24,7 +24,7 @@ vi.mock("../replay.service", () => ({
   }),
 }));
 
-const { default: replayReducer, openReplay, seekToIndex, seekToEnd } = await import("../replaySlice");
+const { default: replayReducer, openReplay, openReplayAtEnd, seekToIndex, seekToEnd } = await import("../replaySlice");
 
 const makeStore = async () => {
   const store = configureStore({ reducer: { replay: replayReducer } });
@@ -44,6 +44,12 @@ describe("replay seek without snapshots", () => {
     expect(replay.index).toBe(TOTAL - 1);
     expect(replay.events.at(-1).id).toBe(`e${TOTAL - 1}`);
     expect(calls).toEqual(["at:-1", "at:1729", "after:500", "after:1000", "after:1500"]);
+  });
+
+  it("the History page opens at the last event", async () => {
+    const store = configureStore({ reducer: { replay: replayReducer } });
+    await store.dispatch(openReplayAtEnd("w1"));
+    expect(store.getState().replay).toMatchObject({ status: "ready", index: TOTAL - 1, isPlaying: false });
   });
 
   it("a seek inside the loaded window loads nothing", async () => {
