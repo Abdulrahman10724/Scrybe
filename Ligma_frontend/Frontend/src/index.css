@@ -364,18 +364,19 @@ body {
 /* The logo: a note cut in two is the S of "Scrybe". Pointing at it closes the cut. */
 .brand-link { display: flex; flex: none; height: 56px; align-items: center; color: var(--mat-ink); }
 .brand-logo { width: auto; height: 34px; overflow: visible; }
-.brand-half { transition: transform 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+.brand-half {
+  transition: transform 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  animation: note-is-cut 480ms 700ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
 .brand-half.is-top { transform: translate(6px, -1.2px); }
 .brand-half.is-bottom { transform: translate(-6px, 1.2px); }
-a.brand-link:hover .brand-half.is-top { transform: translate(0, 2.5px); }
-a.brand-link:hover .brand-half.is-bottom { transform: translate(0, -2.5px); }
-.brand-logo.is-cutting .brand-half { animation: note-is-cut 480ms 700ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.brand-link:hover .brand-half.is-top { transform: translate(0, 2.5px); }
+.brand-link:hover .brand-half.is-bottom { transform: translate(0, -2.5px); }
 .brand-half.is-top { --whole: 2.5px; }
 .brand-half.is-bottom { --whole: -2.5px; }
 @keyframes note-is-cut { from { transform: translate(0, var(--whole)); } }
 @media (prefers-reduced-motion: reduce) {
-  .brand-half { transition: none; }
-  .brand-logo.is-cutting .brand-half { animation: none; }
+  .brand-half { transition: none; animation: none; }
 }
 
 .mat-strip :focus-visible { outline-color: var(--note); }

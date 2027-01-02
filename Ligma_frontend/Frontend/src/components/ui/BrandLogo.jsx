@@ -1,7 +1,5 @@
 import { useId } from "react";
 
-import { cn } from "@/lib/utils";
-
 const LETTER_S = "M68.5 33.5C64 24 57 20.5 49.5 20.5C38 20.5 30 26.5 30 35.5C30 55 70 44 70 64.5C70 73.5 61.5 79.5 50 79.5C40.5 79.5 33 75.5 29.5 66";
 // "crybe" in Familjen Grotesk Bold, sized and set on the baseline of the S.
 const OTHER_LETTERS = "M135.7 87.9Q122.7 87.9 115.8 79.9Q109 72 109 58.4Q109 44.1 116.3 36.5Q123.5 28.9 135.9 28.9Q147 28.9 153.4 34.8Q159.7 40.7 160.9 50.9H146Q145.3 45.4 142.7 42.5Q140.1 39.6 136 39.6Q130.5 39.6 127.6 44.5Q124.7 49.3 124.7 58.4Q124.7 67.5 127.6 72.4Q130.4 77.2 135.9 77.2Q140.1 77.2 142.7 74.3Q145.3 71.3 146 65.9H160.9Q159.6 75.9 153.2 81.9Q146.8 87.9 135.7 87.9ZM169.6 86.5V30.3H183.5V40.6H185.7Q186.3 37.8 187.8 35.4Q189.4 32.9 192.6 31.3Q195.8 29.8 201.1 29.8H204.1V43.4H200Q192 43.4 188.4 47.5Q184.8 51.5 184.8 59.5V86.5ZM216.3 105.2V105Q218.7 101.2 221.4 96.1Q224.1 91.1 226.2 86.5L206.9 30.9V30.3H221.9L227.7 47.2Q229.1 51.2 230.5 55.8Q231.9 60.4 233.3 67.4H235.5Q236.9 60.4 238.3 55.8Q239.7 51.2 241.1 47.2L247 30.3H261.2V30.9L244 78.8Q240.6 88.3 237.5 95Q234.3 101.7 232.2 105.2ZM300.1 87.6Q293.8 87.6 290.1 85.2Q286.4 82.8 284.4 79.2H282.1V86.5H268.1V11.6H283.3V36.5H285.5Q287.6 33.2 291.1 31.2Q294.7 29.2 300.1 29.2Q307.6 29.2 312.6 32.9Q317.6 36.5 320.1 43.1Q322.6 49.6 322.6 58.3Q322.6 66.8 320.1 73.4Q317.7 80 312.7 83.8Q307.8 87.6 300.1 87.6ZM295.8 77Q301 77 303.9 72.3Q306.8 67.7 306.8 58.4Q306.8 49.2 303.9 44.5Q301 39.9 295.8 39.9Q290.1 39.9 286.7 44.9Q283.3 49.8 283.3 58.4Q283.3 66.9 286.7 71.9Q290.1 77 295.8 77ZM355.2 87.9Q341.9 87.9 335 79.9Q328 72 328 58.3Q328 49.2 331.1 42.6Q334.3 36.1 340.3 32.5Q346.3 28.9 355 28.9Q367.6 28.9 374.3 36.5Q381 44.1 381 58.8V62H342.8Q343.3 69.1 346.5 73.2Q349.7 77.2 355.2 77.2Q359.6 77.2 362.3 74.6Q365 72 365.8 68.5H380.2Q379.4 73.7 376.5 78.1Q373.6 82.5 368.3 85.2Q363.1 87.9 355.2 87.9ZM342.8 52.4H366.2Q365.8 46.1 363 42.6Q360.2 39 355 39Q349.8 39 346.7 42.4Q343.5 45.7 342.8 52.4Z";
@@ -10,12 +8,12 @@ const HALVES = [
   { side: "is-bottom", outline: "0,62.5 100,42.5 100,100 0,100" },
 ];
 
-// The name: a note cut in two carries the S, "crybe" follows it. With `cuts`
-// the note starts whole and is cut once.
-export function BrandLogo({ cuts = false, className }) {
+// The name: a note cut in two carries the S, "crybe" follows it. The
+// note starts whole and is cut once, each time a page brings the logo in.
+export function BrandLogo() {
   const id = useId();
   return (
-    <svg className={cn("brand-logo", cuts && "is-cutting", className)} viewBox="-7 -2 390 109" aria-hidden="true">
+    <svg className="brand-logo" viewBox="-7 -2 390 109" aria-hidden="true">
       {HALVES.map(({ side, outline }) => (
         <g key={side} className={`brand-half ${side}`}>
           <clipPath id={`${id}${side}`}><polygon points={outline} /></clipPath>
