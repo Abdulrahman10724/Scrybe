@@ -58,16 +58,13 @@ const layout = ({ title, preview, object, heading, intro, buttonLabel, url, note
               <h1 style="margin:0 0 10px;font-size:28px;font-weight:700;line-height:1.15;letter-spacing:-0.5px;color:${INK};">${heading}</h1>
               <p style="margin:0;font-size:16px;line-height:1.55;color:${INK};">${intro}</p>
             </td></tr>
-            <tr><td style="padding:24px 28px 0;">
+            <tr><td style="padding:24px 28px 30px;">
               <table role="presentation" cellpadding="0" cellspacing="0"><tr>
                 <td bgcolor="${MAT}" style="border-radius:4px;background-color:${MAT};">
                   <a href="${url}" target="_blank" style="display:inline-block;padding:15px 26px;color:#FFFFFF;font-size:16px;font-weight:700;line-height:1.2;text-decoration:none;">${buttonLabel}</a>
                 </td>
               </tr></table>
               <p style="margin:14px 0 0;font-size:14px;line-height:1.5;color:${QUIET};">${note}</p>
-            </td></tr>
-            <tr><td style="padding:22px 28px 28px;">
-              <p style="margin:0;padding-top:16px;border-top:1px solid #D9D3BC;font-size:13px;line-height:1.55;color:${QUIET};">Button not working? Open this link:<br /><a href="${url}" style="color:${MAT};word-break:break-all;">${url}</a></p>
             </td></tr>
           </table>
           ${airmailEdge()}
