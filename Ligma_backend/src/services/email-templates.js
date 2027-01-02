@@ -45,10 +45,8 @@ const layout = ({ title, preview, object, heading, intro, buttonLabel, url, note
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${MAT}" style="background-color:${MAT};">
     <tr><td align="center" style="padding:0 12px 36px;">
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;table-layout:fixed;">
-        <tr><td style="padding:0 0 26px;">
-          <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-            <td bgcolor="${NOTE}" style="padding:20px 18px 12px;border-radius:0 0 4px 4px;background-color:${NOTE};color:${INK};font-size:20px;font-weight:700;line-height:1;">scrybe</td>
-          </tr></table>
+        <tr><td style="padding:24px 0 22px;">
+          <img src="${new URL(url).origin}/email-logo.png" width="140" height="39" alt="Scrybe" style="display:block;border:0;color:#FFFFFF;font-size:24px;font-weight:700;" />
         </td></tr>
         <tr><td bgcolor="${PAPER}" style="background-color:${PAPER};">
           ${airmailEdge()}

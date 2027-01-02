@@ -14,6 +14,7 @@ test("every email carries its link and only inline, table based markup", () => {
   ];
   for (const html of emails) {
     assert.ok(html.includes('href="https://scrybe.test/go?token=abc&amp;from=email"'));
+    assert.ok(html.includes('src="https://scrybe.test/email-logo.png"'), "the logo comes from the same site");
     assert.ok(!/<style|<script|gradient|undefined/.test(html));
   }
 });
@@ -25,7 +26,7 @@ test("names and titles typed by people are escaped", () => {
     buildInvitationHtml({ inviterName: hostile, workspaceTitle: hostile, role: "Contributor", inviteLink: url }),
   ];
   for (const html of emails) {
-    assert.ok(!html.includes("<img"));
+    assert.ok(!html.includes("<img src=x"));
     assert.ok(html.includes("&lt;img src=x"));
   }
 });
