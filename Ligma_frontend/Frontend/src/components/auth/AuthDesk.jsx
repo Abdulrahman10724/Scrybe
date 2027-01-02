@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { Link } from "react-router-dom";
 
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import "./auth.css";
 
 // The mat every sign-in page lies on: an object on the left that follows what
@@ -13,7 +14,7 @@ export function AuthDesk({ object, title, lead, children }) {
 
   return (
     <main className="auth-desk mat-floor">
-      <Link to="/" className="paper-tab is-brand auth-brand" aria-label="Scrybe home page">scrybe</Link>
+      <Link to="/" className="brand-link auth-brand" aria-label="Scrybe home page"><BrandLogo /></Link>
       <div className="auth-table">
         <div className="auth-object" aria-hidden="true">{object}</div>
         <section className="auth-sheet paper-sheet">

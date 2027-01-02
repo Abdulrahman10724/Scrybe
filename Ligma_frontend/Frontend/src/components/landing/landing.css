@@ -19,7 +19,7 @@
   box-shadow: 0 3px 8px -2px rgba(0, 0, 0, 0.45);
 }
 .landing-nav > div { height: 60px; }
-.landing-nav .paper-tab.is-brand { margin-right: 14px; }
+.landing-nav .brand-link { margin-right: 14px; }
 .landing-tabs { display: none; gap: 4px; }
 .landing-theme { width: 44px; height: 44px; border: 0; background: transparent; color: var(--mat-ink); }
 .landing-theme:hover { background: var(--mat); color: var(--mat-ink); }

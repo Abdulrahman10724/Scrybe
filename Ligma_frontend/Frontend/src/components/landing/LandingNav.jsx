@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Menu } from "lucide-react";
 
 import ThemeToggle from "@/components/ui/ThemeToggle";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { loadLoginPage, loadRegisterPage } from "@/routes/lazyPages";
 
 const TABS = [
@@ -43,7 +44,7 @@ function PhoneMenu() {
 export function LandingNav({ scene }) {
   return (
     <header className="landing-nav mat-strip">
-      <a href="/" className="paper-tab is-brand" aria-label="Scrybe, back to the top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>scrybe</a>
+      <a href="/" className="brand-link" aria-label="Scrybe, back to the top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}><BrandLogo cuts /></a>
       <nav className="landing-tabs" aria-label="On this page">
         {TABS.map(({ id, label }) => (
           <a key={id} href={`#${id}`} className="paper-tab" aria-current={scene === id ? "page" : undefined} onClick={(event) => scrollToScene(event, id)}>{label}</a>
