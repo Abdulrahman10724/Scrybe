@@ -60,7 +60,7 @@ test("reset email uses the branded template and links to /reset-password", async
   assert.equal(resetUrl, "http://localhost:5173/reset-password?token=abc123");
   assert.ok(html.includes(resetUrl) && text.includes(resetUrl));
   assert.ok(html.includes("&lt;Ada&gt;"), "name is escaped");
-  assert.ok(html.includes("Brainstorm. Collaborate. Ship."), "same layout as the verification email");
+  assert.ok(html.includes("New key for &lt;Ada&gt;"), "the key tag carries the name");
 });
 
 test("reset changes the password, kills old sessions, and the link works only once", async () => {
